@@ -5,7 +5,7 @@
 ## 怎么看
 
 ```bash
-node scripts/serve-prototypes.mjs
+node scripts/preview-server.mjs
 ```
 
 然后打开 <http://localhost:8767/prototypes/>，那里有三套的截图和入口。
@@ -25,6 +25,8 @@ node scripts/serve-prototypes.mjs
 字体都用系统自带的中文字体，不额外加载：A 和 C 是宋体（`Songti SC`）配苹方，B 是兰亭黑特黑（`Lantinghei SC`）配苹方。这几款是 macOS 字体，Windows 上会退回微软雅黑 / 宋体，真要上线需要另选可自托管的字体。
 
 三套都有：常驻播放条、逐行歌词（点一句跳过去，长前奏时倒数开唱时间）、队列（下一首播放、加到末尾、移出、清空）、随机与两种循环、喜欢的歌、最近播放、刷新后回到上次的位置、空格和方向键快捷键、系统媒体控制，以及手机布局（底部标签栏 + 迷你播放器）。
+
+方案 A 已经发展成正式的第二个前端 lz.wulill.bond（改成液态玻璃样式），代码在根目录的 `lz/`；这里的 `a-cabinet/` 保留原型时的样子。
 
 ## 文件
 

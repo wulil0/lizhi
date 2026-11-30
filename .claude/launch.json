@@ -3,6 +3,7 @@
   "configurations": [
     { "name": "lizhi-site", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8765", "--directory", "."], "port": 8765 },
     { "name": "lizhi-dist", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8766", "--directory", "dist"], "port": 8766 },
-    { "name": "lizhi-prototypes", "runtimeExecutable": "node", "runtimeArgs": ["scripts/serve-prototypes.mjs", "8767"], "port": 8767 }
+    { "name": "lizhi-prototypes", "runtimeExecutable": "node", "runtimeArgs": ["scripts/preview-server.mjs", "8767"], "port": 8767 },
+    { "name": "lz-dist", "runtimeExecutable": "node", "runtimeArgs": ["scripts/preview-server.mjs", "8768", "dist-lz"], "port": 8768 }
   ]
 }

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>李志 · 唱片柜</title>
+<meta name="description" content="李志全部 21 张唱片在线听：逐行滚动歌词、搜一句从那一句开始放、队列与喜欢。非官方乐迷档案站。">
+<meta name="theme-color" content="#f2f2f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="李志 · 唱片柜">
+<meta property="og:description" content="李志全部 21 张唱片在线听，逐行滚动歌词。非官方乐迷档案站。">
+<meta property="og:image" content="https://lz.wulill.bond/assets/covers/800/2014-1701.webp">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23e5322d%27/%3E%3Ctext x=%2732%27 y=%2746%27 font-size=%2738%27 text-anchor=%27middle%27 fill=%27%23fff%27 font-family=%27serif%27 font-weight=%27900%27%3E李%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<!-- 底下一层：当前封面放大、模糊，给玻璃透出颜色 -->
+<div class="ambient" aria-hidden="true"><img alt=""><img alt=""></div>
+
+<aside class="side glass" aria-label="导航">
+ <div class="side-in">
+  <div class="side-head">
+    <a class="mark" href="#home"><span class="seal" aria-hidden="true">李</span><span>李志<small>唱片柜</small></span></a>
+    <button class="ib sm side-toggle" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏（\）"></button>
+  </div>
+  <label class="find"><span class="ico" data-icon="search"></span><input id="q" type="search" placeholder="专辑、歌名或一句歌词" autocomplete="off" enterkeyhint="search"><kbd>/</kbd></label>
+  <nav>
+    <a href="#home" data-nav="home"><span class="ico" data-icon="home"></span>现在就听</a>
+    <a href="#albums" data-nav="albums"><span class="ico" data-icon="grid"></span>全部唱片</a>
+    <a href="#places" data-nav="places"><span class="ico" data-icon="pin"></span>歌里的地方</a>
+    <a href="#timeline" data-nav="timeline"><span class="ico" data-icon="clock"></span>年表</a>
+    <p class="group">我的</p>
+    <a href="#liked" data-nav="liked"><span class="ico" data-icon="heart"></span>喜欢的歌<b class="count" id="likeCount"></b></a>
+    <a href="#recent" data-nav="recent"><span class="ico" data-icon="history"></span>最近播放</a>
+  </nav>
+  <p class="side-note">非官方乐迷档案站<br><a href="https://lizhi.wulill.bond/">经典版 lizhi.wulill.bond</a></p>
+ </div>
+</aside>
+
+<main id="view" tabindex="-1"></main>
+
+<aside class="panel glass" hidden aria-label="歌词与队列">
+  <div class="seg" role="tablist" aria-label="切换">
+    <button role="tab" data-tab="lyrics">歌词</button>
+    <button role="tab" data-tab="queue">接下来</button>
+    <i class="seg-thumb" aria-hidden="true"></i>
+  </div>
+  <ol class="lyr" role="tabpanel"></ol>
+  <div class="que" role="tabpanel" hidden></div>
+</aside>
+
+<div class="player glass" role="region" aria-label="播放器">
+  <button class="np" data-act="full" aria-label="打开正在播放">
+    <span class="np-cover"><img alt=""></span>
+    <span class="np-text"><b class="np-title">还没有在放</b><span class="np-sub">点一张唱片开始</span></span>
+  </button>
+  <div class="ctl">
+    <button class="ib sm" data-act="shuffle" aria-label="随机播放" title="随机播放"></button>
+    <button class="ib" data-act="prev" aria-label="上一首" title="上一首（Shift + ←）"></button>
+    <button class="ib big" data-act="toggle" aria-label="播放" title="播放 / 暂停（空格）"></button>
+    <button class="ib" data-act="next" aria-label="下一首" title="下一首（Shift + →）"></button>
+    <button class="ib sm" data-act="repeat" aria-label="循环" title="循环"></button>
+  </div>
+  <div class="prog"><span class="t0">0:00</span><input class="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="进度"><span class="t1">–:––</span></div>
+  <div class="tools">
+    <button class="ib sm" data-act="mute" aria-label="静音" title="静音"></button>
+    <input class="vol" type="range" min="0" max="100" aria-label="音量">
+    <button class="ib sm" data-act="lyrics" aria-label="歌词" aria-pressed="false" title="歌词"></button>
+    <button class="ib sm" data-act="queue" aria-label="接下来播放" aria-pressed="false" title="接下来"></button>
+  </div>
+</div>
+
+<nav class="tabbar glass" aria-label="主要页面">
+  <a href="#home" data-nav="home"><span class="ico" data-icon="home"></span>现在就听</a>
+  <a href="#albums" data-nav="albums"><span class="ico" data-icon="grid"></span>唱片</a>
+  <a href="#search" data-nav="search"><span class="ico" data-icon="search"></span>搜索</a>
+  <a href="#liked" data-nav="liked"><span class="ico" data-icon="heart"></span>喜欢</a>
+</nav>
+
+<!-- 全屏正在播放。data-mode：art（封面模式）/ lyrics（歌词模式）。
+     手机：两种模式切换；桌面：左栏封面与控制，右栏歌词，歌词模式关掉时左栏居中 -->
+<section class="full" hidden aria-label="正在播放" role="dialog" aria-modal="true" data-mode="art">
+  <div class="full-bg" aria-hidden="true"><img alt=""></div>
+  <button class="grab" data-act="full" aria-label="收起（Esc）"><i></i></button>
+  <div class="full-main">
+    <div class="full-art"><img class="full-cover" alt=""></div>
+    <div class="full-info">
+      <img class="full-thumb" alt="" aria-hidden="true">
+      <div class="full-text"><h2 class="full-title"></h2><p class="full-sub"></p></div>
+      <button class="ib full-like" data-act="like" aria-label="喜欢"></button>
+    </div>
+    <div class="full-prog"><input class="seek" type="range" min="0" max="1000" value="0" aria-label="进度"><div><span class="t0">0:00</span><span class="t1">–:––</span></div></div>
+    <div class="full-ctl">
+      <button class="ib sm" data-act="shuffle" aria-label="随机播放"></button>
+      <button class="ib" data-act="prev" aria-label="上一首"></button>
+      <button class="ib big" data-act="toggle" aria-label="播放"></button>
+      <button class="ib" data-act="next" aria-label="下一首"></button>
+      <button class="ib sm" data-act="repeat" aria-label="循环"></button>
+    </div>
+    <div class="full-tools">
+      <button class="ib sm" data-act="mode" aria-label="歌词" aria-pressed="false" title="歌词"></button>
+      <span class="full-next"></span>
+      <button class="ib sm" data-act="fullqueue" aria-label="接下来" title="接下来"></button>
+    </div>
+  </div>
+  <ol class="full-lyr"></ol>
+</section>
+
+<div class="menu glass" hidden role="menu"></div>
+<p class="toast glass" role="status" aria-live="polite"></p>
+<noscript><p class="noscript">这个播放器需要 JavaScript。不开 JavaScript 也能看的版本在 <a href="https://lizhi.wulill.bond/">lizhi.wulill.bond</a>。</p></noscript>
+
+<script src="/js/data.js"></script>
+<script src="/js/lrc.js"></script>
+<script src="/icons.js"></script>
+<script src="/engine.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

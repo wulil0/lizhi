@@ -1,7 +1,7 @@
 // 三套改版原型共用的播放引擎：数据、播放、队列、歌词、喜欢、最近播放、搜索、封面取色。
 // 依赖页面先加载 ../../js/data.js（ALBUMS、PLACES、TIMELINE）和 ../../js/lrc.js（LizhiLRC）。
 // 曲目清单、签名音频、歌词和搜索索引走同源 /api/、/lrc/、/search-index.json：
-// 本地用 scripts/serve-prototypes.mjs 转发到线上站点，部署到站点下则直接可用。
+// 本地用 scripts/preview-server.mjs 转发到线上站点，部署到站点下则直接可用。
 // 界面只通过 Lizhi 对象和它发出的事件工作：track（换歌）、state（播放/暂停）、time、lyrics、line、queue、likes。
 (function () {
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

@@ -4,6 +4,8 @@
 
 纯 HTML / CSS / JS，没有框架，也不需要安装依赖。源文件直接用浏览器打开就能工作；部署前用一个只依赖 Node 自带模块的脚本构建出 `dist/`。
 
+另有第二个前端 <https://lz.wulill.bond>：液态玻璃样式的在线播放器（像 Apple Music），和本站共用专辑数据、歌词和签名服务，代码在 `lz/`，说明见 [lz/README.md](lz/README.md)。
+
 ## 本地预览
 
 ```bash
@@ -37,7 +39,8 @@ python3 -m http.server 8766 --directory dist
 |---|---|
 | `scripts/subset-font.mjs` | 新增了文字（尤其是新汉字）后，重新生成思源宋体子集（`fonts/`，联网从 Google Fonts 取子集） |
 | `scripts/make-covers.sh` | 新增或替换封面后，生成 `assets/covers/400`、`800` 下的 AVIF / WebP（需要 macOS `sips`、`cwebp`、`avifenc`） |
-| `scripts/serve-prototypes.mjs` | 本地预览 `prototypes/` 里的改版原型（端口 8767），把曲目清单、签名、歌词、搜索索引转发到线上站点 |
+| `scripts/preview-server.mjs` | 本地预览服务，把曲目清单、签名、歌词、搜索索引转发到线上站点：不带参数预览 `prototypes/`（端口 8767），`8768 dist-lz` 预览 lz 的构建结果 |
+| `scripts/build-lz.js` | 构建 lz.wulill.bond 到 `dist-lz/`（见 [lz/README.md](lz/README.md)） |
 
 ## 部署
 
@@ -90,13 +93,17 @@ deploy/deploy.sh
 | `docs/` | 开发文档，索引见 [docs/README.md](docs/README.md) |
 | `tests/` | 单元测试、合成测试数据和本地测试工具，说明见 [tests/README.md](tests/README.md)；不部署 |
 | `prototypes/` | 三套参考 Apple Music、Spotify 的改版原型（可播放），说明见 [prototypes/README.md](prototypes/README.md)；不部署 |
+| `lz/` | 第二个前端 lz.wulill.bond（液态玻璃版唱片柜），说明见 [lz/README.md](lz/README.md) |
 | `assets/covers/` | 专辑封面，文件名 = `data.js` 里专辑的 `id` + `.jpg`（最长边 800px，作为后备）；`400/`、`800/` 下是对应宽度的 AVIF / WebP |
 | `fonts/` | 思源宋体子集（400、900 两个字重）、许可证 `OFL.txt`、子集包含的字 `chars.txt` |
 | `scripts/` | 构建与资源生成脚本（见上文“构建”） |
 | `dist/` | 构建产物，部署的就是它；不入库 |
+| `dist-lz/` | lz 的构建产物；不入库 |
 | `.taste-skill/` | 设计检查工具的截图输出；不入库 |
 | `deploy/deploy.sh` | 部署脚本：同步站点到服务器 |
 | `deploy/lizhi.wulill.bond.nginx.conf` | 服务器上的 nginx 站点配置（留档） |
+| `deploy/deploy-lz.sh` | lz 的部署脚本：构建并同步到 `/var/www/lz`，加 `--nginx` 顺带更新 nginx 配置 |
+| `deploy/lz.wulill.bond.nginx.conf` | lz 的 nginx 站点配置：`/api/` 共用签名服务，`/lrc/`、搜索索引读 lizhi 站点目录 |
 | `.gitignore` | 不入库的本地文件 |
 | `.claude/launch.json` | Claude Code 预览服务器配置 |
 
