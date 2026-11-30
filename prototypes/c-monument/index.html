@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>李志 · 名字纪念碑（改版方案 C）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="stage">
+  <header class="corner tl">
+    <a class="word" href="#" data-open="">李志</a>
+    <p class="where"></p>
+  </header>
+  <nav class="corner tr" aria-label="打开">
+    <button data-open="albums">唱片</button>
+    <button data-open="search">搜一句</button>
+    <button data-open="places">地方</button>
+    <button data-open="timeline">年表</button>
+  </nav>
+
+  <main class="lyrics" aria-label="歌词" aria-live="off">
+    <ol class="lines"></ol>
+  </main>
+
+  <aside class="corner bl" aria-label="播放器">
+    <button class="cover" data-open="album" aria-label="打开这张唱片"><img alt=""></button>
+    <div class="transport">
+      <button class="ib" data-act="prev" aria-label="上一首"></button>
+      <button class="ib big" data-act="toggle" aria-label="播放"></button>
+      <button class="ib" data-act="next" aria-label="下一首"></button>
+      <span class="time"><b class="t0">0:00</b> / <span class="t1">–:––</span></span>
+      <button class="ib" data-act="shuffle" aria-label="随机播放"></button>
+      <button class="ib" data-act="repeat" aria-label="循环"></button>
+      <button class="ib" data-act="like" aria-label="喜欢"></button>
+    </div>
+  </aside>
+  <button class="corner br" data-open="queue"><span class="up-label">接下来</span><b class="up-next">—</b></button>
+
+  <div class="bar" role="slider" tabindex="0" aria-label="进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+  <h1 class="title"><span>李志</span></h1>
+</div>
+
+<section class="sheet" hidden aria-modal="true" role="dialog">
+  <button class="close" aria-label="关上">关上</button>
+  <div class="sheet-body"></div>
+</section>
+<p class="toast" role="status" aria-live="polite"></p>
+
+<script src="../../js/data.js"></script>
+<script src="../../js/lrc.js"></script>
+<script src="../shared/icons.js"></script>
+<script src="../shared/engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

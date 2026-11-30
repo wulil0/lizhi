@@ -37,6 +37,7 @@ python3 -m http.server 8766 --directory dist
 |---|---|
 | `scripts/subset-font.mjs` | 新增了文字（尤其是新汉字）后，重新生成思源宋体子集（`fonts/`，联网从 Google Fonts 取子集） |
 | `scripts/make-covers.sh` | 新增或替换封面后，生成 `assets/covers/400`、`800` 下的 AVIF / WebP（需要 macOS `sips`、`cwebp`、`avifenc`） |
+| `scripts/serve-prototypes.mjs` | 本地预览 `prototypes/` 里的改版原型（端口 8767），把曲目清单、签名、歌词、搜索索引转发到线上站点 |
 
 ## 部署
 
@@ -88,10 +89,12 @@ deploy/deploy.sh
 | `js/player.js` | 播放器：音源接口、播放核心、播放条与歌词面板 |
 | `docs/` | 开发文档，索引见 [docs/README.md](docs/README.md) |
 | `tests/` | 单元测试、合成测试数据和本地测试工具，说明见 [tests/README.md](tests/README.md)；不部署 |
+| `prototypes/` | 三套参考 Apple Music、Spotify 的改版原型（可播放），说明见 [prototypes/README.md](prototypes/README.md)；不部署 |
 | `assets/covers/` | 专辑封面，文件名 = `data.js` 里专辑的 `id` + `.jpg`（最长边 800px，作为后备）；`400/`、`800/` 下是对应宽度的 AVIF / WebP |
 | `fonts/` | 思源宋体子集（400、900 两个字重）、许可证 `OFL.txt`、子集包含的字 `chars.txt` |
 | `scripts/` | 构建与资源生成脚本（见上文“构建”） |
 | `dist/` | 构建产物，部署的就是它；不入库 |
+| `.taste-skill/` | 设计检查工具的截图输出；不入库 |
 | `deploy/deploy.sh` | 部署脚本：同步站点到服务器 |
 | `deploy/lizhi.wulill.bond.nginx.conf` | 服务器上的 nginx 站点配置（留档） |
 | `.gitignore` | 不入库的本地文件 |

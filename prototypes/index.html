@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>李志档案站 · 三套改版方案</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #ebe6da; color: #1b1916; font: 16px/1.6 "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif; padding: 32px; }
+  h1 { font: 900 clamp(36px, 5vw, 64px)/1.05 "Songti SC", "STSong", serif; }
+  .lede { max-width: 46em; margin: 14px 0 40px; font-size: 17px; }
+  .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .opt { background: #e1dbcc; padding: 20px; display: flex; flex-direction: column; }
+  .opt h2 { font: 900 30px/1.15 "Songti SC", "STSong", serif; }
+  .opt .ref { color: #4a463f; margin: 4px 0 14px; }
+  .shots { display: grid; grid-template-columns: 1fr 26%; gap: 10px; align-items: end; margin-bottom: 16px; }
+  .shots img { width: 100%; display: block; }
+  .opt ul { padding-left: 1.1em; margin-bottom: 18px; }
+  .opt li { margin: 3px 0; }
+  .go { margin-top: auto; align-self: start; background: #b3261e; color: #fff; text-decoration: none; font-weight: 700; padding: 10px 20px; }
+  .go:hover { background: #8f1d17; }
+  .common { margin-top: 48px; max-width: 60em; }
+  .common h2 { font: 900 26px/1.2 "Songti SC", "STSong", serif; margin-bottom: 10px; }
+  .common li { margin: 4px 0 4px 1.1em; }
+  @media (max-width: 1000px) { .opts { grid-template-columns: 1fr; } body { padding: 20px 16px; } }
+</style>
+</head>
+<body>
+<h1>三套改版方案</h1>
+<p class="lede">参考 Apple Music、Spotify 的网页版：常驻播放条、正在播放、逐行滚动歌词（点一句跳到那里）、队列、喜欢、最近播放、随机与循环、键盘快捷键和系统媒体控制。三套共用一个播放引擎，用的都是站里真实的 21 张专辑、241 首歌和歌词，可以直接点开听。</p>
+
+<div class="opts">
+  <section class="opt">
+    <h2>A · 唱片柜</h2>
+    <p class="ref">浅色资料库 · 参考 Apple Music 网页版</p>
+    <div class="shots"><img src="shots/a-cabinet-desktop.jpg" alt="方案 A 桌面截图"><img src="shots/a-cabinet-mobile.jpg" alt="方案 A 手机截图"></div>
+    <ul>
+      <li>左侧导航，顶部播放条（中间是带封面和进度的“显示屏”）</li>
+      <li>21 张封面按性质一次铺开，像一张印样</li>
+      <li>右侧可开合的歌词 / 接下来面板；点封面进全屏，底色取自封面</li>
+      <li>“今天这首”：每天换一首，大字印出它的第一句</li>
+      <li>曲目行下面直接印第一句歌词</li>
+    </ul>
+    <a class="go" href="a-cabinet/">打开方案 A</a>
+  </section>
+  <section class="opt">
+    <h2>B · 街头海报</h2>
+    <p class="ref">深色三栏 · 参考 Spotify</p>
+    <div class="shots"><img src="shots/b-poster-desktop.jpg" alt="方案 B 桌面截图"><img src="shots/b-poster-mobile.jpg" alt="方案 B 手机截图"></div>
+    <ul>
+      <li>左边唱片架（可筛选），中间内容，右边“正在播放”，底部播放条</li>
+      <li>每张专辑从封面取一块饱和平涂色，配最粗的黑体字，封面斜贴</li>
+      <li>歌词视图整块铺专辑色：唱过的变淡，正在唱的变白</li>
+      <li>搜索按年份、专辑的色块浏览；歌词命中做成彩色卡片</li>
+    </ul>
+    <a class="go" href="b-poster/">打开方案 B</a>
+  </section>
+  <section class="opt">
+    <h2>C · 名字纪念碑</h2>
+    <p class="ref">沉浸单屏 · 参考 Apple Music 全屏歌词</p>
+    <div class="shots"><img src="shots/c-monument-desktop.jpg" alt="方案 C 桌面截图"><img src="shots/c-monument-mobile.jpg" alt="方案 C 手机截图"></div>
+    <ul>
+      <li>一首歌占满一屏：歌名和屏幕一样宽，压在底边</li>
+      <li>中间只显示上一句、这一句（下面一条实心进度跟着唱）和后三句</li>
+      <li>换歌就换底色；四个角放导航、播放器和“接下来”</li>
+      <li>“搜一句”：打一句歌词，点结果就从那一句开始放</li>
+    </ul>
+    <a class="go" href="c-monument/">打开方案 C</a>
+  </section>
+</div>
+
+<section class="common">
+  <h2>三套都有的</h2>
+  <ul>
+    <li>空格播放 / 暂停，← → 快退快进 5 秒，Shift + ← → 上一首 / 下一首；系统媒体键和锁屏控制</li>
+    <li>队列：下一首播放、加到队列末尾、移出、清空；随机、列表循环、单曲循环</li>
+    <li>喜欢的歌、最近播放；刷新页面后回到上次那首歌和位置（不自动播放）</li>
+    <li>长前奏时歌词上方倒数“几分几秒后开唱”</li>
+    <li>手机：底部标签栏 + 迷你播放器</li>
+  </ul>
+</section>
+</body>
+</html>

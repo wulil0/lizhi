@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>李志 · 街头海报（改版方案 B）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="lib" aria-label="资料库">
+    <nav class="top">
+      <a href="#home" data-nav="home" aria-label="首页"><span class="ico" data-icon="home"></span><span class="lbl">首页</span></a>
+      <a href="#search" data-nav="search" aria-label="搜索"><span class="ico" data-icon="search"></span><span class="lbl">搜索</span></a>
+    </nav>
+    <section class="shelf">
+      <h2>我的唱片架</h2>
+      <div class="chips" role="group" aria-label="筛选">
+        <button data-f="all" class="on">全部</button>
+        <button data-f="录音室专辑">录音室</button>
+        <button data-f="现场专辑">现场</button>
+        <button data-f="liked">喜欢</button>
+      </div>
+      <ul class="shelf-list"></ul>
+    </section>
+  </aside>
+
+  <main id="view" tabindex="-1"></main>
+
+  <aside class="np" aria-label="正在播放">
+    <div class="np-scroll"></div>
+  </aside>
+
+  <footer class="bar" aria-label="播放器">
+    <div class="bar-l">
+      <img class="bar-cover" alt="">
+      <div class="bar-t"><a class="bar-title" href="#home">还没有在放</a><span class="bar-sub">点任何一张唱片</span></div>
+      <button class="ib bar-like" aria-label="喜欢"></button>
+    </div>
+    <div class="bar-c">
+      <div class="ctl">
+        <button class="ib" data-act="shuffle" aria-label="随机播放"></button>
+        <button class="ib" data-act="prev" aria-label="上一首"></button>
+        <button class="ib play" data-act="toggle" aria-label="播放"></button>
+        <button class="ib" data-act="next" aria-label="下一首"></button>
+        <button class="ib" data-act="repeat" aria-label="循环"></button>
+      </div>
+      <div class="prog"><span class="t0">0:00</span><input class="seek" type="range" min="0" max="1000" value="0" aria-label="进度"><span class="t1">–:––</span></div>
+    </div>
+    <div class="bar-r">
+      <button class="ib" data-act="lyrics" aria-label="歌词" aria-pressed="false"></button>
+      <button class="ib" data-act="queue" aria-label="接下来播放" aria-pressed="false"></button>
+      <label class="vol"><span class="ico" data-icon="volume"></span><input type="range" min="0" max="100" aria-label="音量"></label>
+    </div>
+  </footer>
+  <nav class="tabbar" aria-label="主要页面">
+    <a href="#home" data-nav="home">首页</a>
+    <a href="#search" data-nav="search">搜索</a>
+    <a href="#shelf" data-nav="shelf">唱片架</a>
+  </nav>
+</div>
+<div class="menu" hidden role="menu"></div>
+<p class="toast" role="status" aria-live="polite"></p>
+
+<script src="../../js/data.js"></script>
+<script src="../../js/lrc.js"></script>
+<script src="../shared/icons.js"></script>
+<script src="../shared/engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

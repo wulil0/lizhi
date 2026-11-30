@@ -1,0 +1,177 @@
+/* 方案 C · 名字纪念碑：一首歌占满一整屏，像 Apple Music 的全屏歌词——
+   歌名放到和屏幕一样宽、压在底边；四个角放导航、播放器和“接下来”；中间是正在唱的那几句。
+   底色是从封面取的一块深色平涂，换歌就换色。其余功能（唱片、搜索、地方、年表、队列）从角上打开整屏的纸页。 */
+:root {
+  --c: #151413;          /* 底色：由脚本按封面改写 */
+  --c2: #24221f;         /* 纸页：比底色亮一级 */
+  --ink: #fff;
+  --dim: rgb(255 255 255 / .42);
+  --display: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", serif;
+  --text: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --m: clamp(16px, 2.2vw, 32px);   /* 四周同一个边距 */
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { background: var(--c); color: var(--ink); font: 15px/1.5 var(--text); -webkit-font-smoothing: antialiased; overflow: hidden; transition: background-color .8s ease; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+img { display: block; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+.stage { position: relative; height: 100%; display: grid; grid-template-rows: auto 1fr auto auto auto; grid-template-columns: 1fr auto; padding: var(--m) var(--m) 0; gap: 0 var(--m); }
+
+/* 四个角 */
+.tl { grid-area: 1 / 1; }
+.word { font: 900 28px/1 var(--display); }
+.where { font-size: 14px; color: var(--dim); margin-top: 8px; max-width: 30em; }
+.tr { grid-area: 1 / 2; display: flex; gap: 22px; align-items: flex-start; }
+.tr button { font-size: 17px; font-weight: 600; padding: 2px 0; border-bottom: 2px solid transparent; transition: border-color .15s, opacity .15s; }
+.tr button:hover { border-color: currentColor; }
+
+.bl { grid-area: 3 / 1; display: flex; align-items: center; gap: 18px; padding-bottom: 14px; }
+.cover { width: 72px; height: 72px; flex: none; transition: transform .15s; }
+.cover:hover { transform: scale(1.04); }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.transport { display: flex; align-items: center; gap: 6px; }
+.ib { width: 40px; height: 40px; display: inline-grid; place-items: center; font-size: 20px; transition: background .15s, transform .1s; }
+.ib:hover { background: rgb(255 255 255 / .12); }
+.ib:active { transform: scale(.92); }
+.ib.big { width: 52px; height: 52px; font-size: 26px; background: var(--ink); color: var(--c); }
+.ib.big:hover { background: var(--ink); transform: scale(1.04); }
+.ib.on { background: rgb(255 255 255 / .2); }
+.time { font-size: 15px; color: var(--dim); font-variant-numeric: tabular-nums; margin: 0 14px 0 8px; white-space: nowrap; }
+.time b { color: var(--ink); font-weight: 600; }
+
+.br { grid-area: 3 / 2; align-self: end; text-align: right; padding-bottom: 14px; max-width: 32vw; }
+.up-label { display: block; font-size: 14px; color: var(--dim); }
+.up-next { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.br:hover .up-next { text-decoration: underline; }
+
+/* 进度：一条实心的条，不是细线 */
+.bar { grid-area: 4 / 1 / 5 / 3; height: 8px; background: rgb(255 255 255 / .16); cursor: pointer; position: relative; }
+.bar i { position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: var(--ink); }
+.bar:hover { height: 12px; margin-top: -4px; }
+
+/* 纪念碑：歌名和屏幕一样宽，压在底边。字号由脚本按宽度算，不换行 */
+.title { grid-area: 5 / 1 / 6 / 3; font: 900 20vw/1 var(--display); letter-spacing: -.04em; white-space: nowrap; margin: 0 calc(var(--m) * -0.15) -0.015em; overflow: hidden; }
+.title span { display: inline-block; transform-origin: left bottom; }
+.title.swap span { animation: carve .7s cubic-bezier(.2,.7,.2,1); }
+
+/* 中间的歌词：唱过的一句小而淡，正在唱的最大，后面三句渐小 */
+.lyrics { grid-area: 2 / 1 / 3 / 3; display: grid; align-content: center; min-height: 0; min-width: 0; overflow: hidden; padding: 2vh 0; }
+.lines { list-style: none; max-width: min(1100px, 82vw); }
+.lines li { font: 700 clamp(18px, 1.7vw, 24px)/1.35 var(--display); color: var(--dim); padding: 4px 0; cursor: pointer; transition: color .3s, font-size .3s; }
+.lines li:hover { color: var(--ink); }
+.lines li.on { font-size: clamp(34px, 4.4vw, 68px); line-height: 1.15; color: var(--ink); padding: 10px 0 16px; letter-spacing: -.01em; }
+.lines li.on i { display: block; height: 6px; margin-top: 14px; width: var(--lp, 0%); background: var(--ink); }
+.lines li.past { font-size: clamp(16px, 1.3vw, 19px); }
+.lines .note { font: 400 17px/1.6 var(--text); color: var(--ink); cursor: default; max-width: 34em; }
+.lines .note b { font: 900 clamp(34px, 4.4vw, 68px)/1.15 var(--display); display: block; margin-bottom: 18px; }
+/* 没在放时：左边一段话，右边四张唱片，两栏占满整屏宽 */
+.lines:has(.welcome) { max-width: none; }
+.lines .welcome { max-width: none; display: grid; grid-template-columns: minmax(0, 34em) auto; justify-content: space-between; align-items: end; gap: var(--m); }
+.lines .welcome b { font-size: clamp(30px, 3.2vw, 48px); }
+.lines .picks { display: grid; grid-template-columns: repeat(4, clamp(110px, 11vw, 168px)); gap: 14px; }
+.lines .picks button { text-align: left; font-size: 14px; line-height: 1.4; }
+.lines .picks span { display: block; color: var(--dim); }
+.lines .picks img { width: 100%; aspect-ratio: 1; object-fit: cover; margin-bottom: 8px; transition: transform .15s; }
+.stage:not(.has-track) .cover, .stage:not(.has-track) .br { visibility: hidden; }
+.lines .picks button:hover img { transform: translateY(-4px); }
+
+/* 整屏纸页 */
+.sheet { position: fixed; inset: 0; z-index: 10; background: var(--c2); overflow-y: auto; animation: rise .35s cubic-bezier(.2,.7,.2,1); }
+.sheet[hidden] { display: none; }
+.close { position: fixed; top: var(--m); right: var(--m); font-size: 17px; font-weight: 600; z-index: 2; border-bottom: 2px solid currentColor; }
+.sheet-body { padding: var(--m) var(--m) 80px; }
+.sheet h2 { font: 900 clamp(48px, 9vw, 150px)/.9 var(--display); letter-spacing: -.04em; margin-bottom: 36px; }
+.sheet h3 { font: 900 30px/1.2 var(--display); margin: 40px 0 14px; }
+
+/* 唱片：封面墙 + 选中那张的曲目 */
+.shelf { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: calc(var(--m) * 1.5); align-items: start; }
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px; }
+.wall button { text-align: left; font-size: 14px; line-height: 1.35; }
+.wall img { width: 100%; aspect-ratio: 1; object-fit: cover; margin-bottom: 8px; transition: transform .15s, outline-color .15s; outline: 4px solid transparent; outline-offset: -4px; }
+.wall button:hover img { transform: translateY(-3px); }
+.wall button.sel img { outline-color: var(--ink); }
+.wall span { color: var(--dim); }
+.pick { position: sticky; top: var(--m); background: var(--c); padding: 24px; }
+.pick-head { display: grid; grid-template-columns: 120px 1fr; gap: 18px; align-items: end; }
+.pick-head img { width: 120px; height: 120px; object-fit: cover; }
+.pick-head b { font: 900 34px/1.05 var(--display); display: block; }
+.pick-head span { color: var(--dim); font-size: 14px; }
+.go { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 20px; margin: 20px 10px 8px 0; background: var(--ink); color: var(--c); font-weight: 700; transition: transform .1s; }
+.go:active { transform: scale(.97); }
+.go.alt { background: rgb(255 255 255 / .14); color: var(--ink); }
+.tracks { list-style: none; margin-top: 10px; }
+.tracks li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 36px 36px; align-items: center; gap: 6px; }
+.tracks .play { display: contents; text-align: left; }
+.tracks .play > * { padding: 9px 0; }
+.tracks .n { color: var(--dim); font-variant-numeric: tabular-nums; }
+.tracks .tt { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tracks .tt small { display: block; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tracks li:hover .tt { text-decoration: underline; }
+.tracks li.now .tt, .tracks li.now .n { font-weight: 700; }
+.tracks .ib { width: 34px; height: 34px; font-size: 17px; }
+.tracks .ib.liked { color: var(--ink); background: rgb(255 255 255 / .2); }
+
+/* 搜一句 */
+.say { display: block; width: 100%; background: none; border: 0; border-bottom: 6px solid var(--ink); color: var(--ink); font: 900 clamp(36px, 5.5vw, 84px)/1.2 var(--display); padding: 8px 0; outline: none; }
+.say::placeholder { color: var(--dim); }
+.hits { list-style: none; margin-top: 28px; columns: 2 420px; column-gap: calc(var(--m) * 2); }
+.hits li { break-inside: avoid; margin-bottom: 18px; }
+.hits button { text-align: left; }
+.hits q { display: block; font: 700 clamp(22px, 2vw, 30px)/1.3 var(--display); quotes: none; }
+.hits mark { background: var(--ink); color: var(--c2); padding: 0 4px; }
+.hits span { display: block; color: var(--dim); font-size: 14px; margin-top: 4px; }
+.hits button:hover q { text-decoration: underline; }
+.hint { color: var(--dim); font-size: 17px; margin-top: 16px; max-width: 40em; }
+
+/* 地方、年表、队列 */
+.cities { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 36px calc(var(--m) * 1.5); }
+.cities b { font: 900 56px/1 var(--display); display: block; letter-spacing: -.03em; }
+.cities p { color: var(--dim); margin: 8px 0 10px; }
+.cities button, .cities span { display: block; text-align: left; font-size: 16px; padding: 3px 0; }
+.cities button { font-weight: 700; }
+.cities button:hover { text-decoration: underline; }
+.years { list-style: none; }
+.years li { display: grid; grid-template-columns: minmax(120px, 18vw) 1fr auto; gap: var(--m); align-items: center; padding: 14px 0; }
+.years b { font: 900 clamp(40px, 5vw, 72px)/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.years span { font-size: 18px; }
+.years .cv { display: flex; gap: 8px; }
+.years .cv img { width: 72px; height: 72px; object-fit: cover; }
+.years li:nth-child(even) { background: rgb(255 255 255 / .05); margin: 0 calc(var(--m) * -1); padding: 14px var(--m); }
+
+.toast { position: fixed; left: var(--m); top: 50%; z-index: 20; background: var(--ink); color: var(--c); font-weight: 700; padding: 10px 16px; opacity: 0; transform: translateX(-12px); transition: opacity .2s, transform .2s; pointer-events: none; }
+.toast.show { opacity: 1; transform: none; }
+
+@keyframes carve { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rise { from { transform: translateY(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+@media (max-width: 900px) {
+  .tr { gap: 14px; }
+  .tr button { font-size: 15px; }
+  .br { display: none; }
+  .shelf { grid-template-columns: 1fr; }
+  .pick { position: static; }
+  .time { margin-right: 4px; }
+}
+@media (max-width: 600px) {
+  .stage { grid-template-columns: 1fr; padding: 16px 16px 0; }
+  .tl { grid-area: 1 / 1; }
+  .tr { grid-area: 2 / 1; padding-top: 14px; flex-wrap: wrap; }
+  .lyrics { grid-area: 3 / 1; }
+  .stage { grid-template-rows: auto auto 1fr auto auto auto; }
+  .bl { grid-area: 4 / 1; flex-wrap: wrap; gap: 10px; }
+  .cover { width: 56px; height: 56px; }
+  .transport { flex-wrap: wrap; }
+  .transport [data-act="shuffle"], .transport [data-act="repeat"] { display: none; }
+  .bar { grid-area: 5 / 1; }
+  .title { grid-area: 6 / 1; white-space: normal; }
+  .lines { max-width: none; min-width: 0; }
+  .lines .welcome { grid-template-columns: 1fr; }
+  .lines .picks { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .lines .picks button { font-size: 12px; }
+  .years li { grid-template-columns: 80px 1fr; }
+  .years .cv { grid-column: 2; }
+}

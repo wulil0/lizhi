@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>李志 · 唱片柜（改版方案 A）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="导航">
+    <a class="mark" href="#home"><span class="seal" aria-hidden="true">李</span><span>李志<small>唱片柜</small></span></a>
+    <label class="find"><span class="ico"></span><input id="q" type="search" placeholder="专辑、歌名，或一句歌词" autocomplete="off"></label>
+    <nav>
+      <a href="#home" data-nav="home">现在就听</a>
+      <a href="#albums" data-nav="albums">全部唱片</a>
+      <a href="#places" data-nav="places">歌里的地方</a>
+      <a href="#timeline" data-nav="timeline">年表</a>
+      <p class="group">我的</p>
+      <a href="#liked" data-nav="liked">喜欢的歌 <b class="count" id="likeCount"></b></a>
+      <a href="#recent" data-nav="recent">最近播放</a>
+    </nav>
+    <p class="side-note">非官方乐迷档案站 · 改版方案 A</p>
+  </aside>
+
+  <div class="main">
+    <header class="bar" aria-label="播放器">
+      <div class="ctl">
+        <button class="ib" data-act="shuffle" aria-label="随机播放"></button>
+        <button class="ib" data-act="prev" aria-label="上一首"></button>
+        <button class="ib big" data-act="toggle" aria-label="播放"></button>
+        <button class="ib" data-act="next" aria-label="下一首"></button>
+        <button class="ib" data-act="repeat" aria-label="循环"></button>
+      </div>
+      <div class="lcd">
+        <button class="lcd-cover" data-act="full" aria-label="打开全屏播放"><img alt=""></button>
+        <div class="lcd-text">
+          <p class="lcd-title">还没有在放</p>
+          <p class="lcd-sub">点一张唱片开始</p>
+          <div class="lcd-prog"><span class="t0">0:00</span><input class="seek" type="range" min="0" max="1000" value="0" aria-label="进度"><span class="t1">–:––</span></div>
+        </div>
+      </div>
+      <div class="tools">
+        <label class="vol"><span class="ico"></span><input type="range" min="0" max="100" aria-label="音量"></label>
+        <button class="ib" data-act="lyrics" aria-label="歌词" aria-pressed="false"></button>
+        <button class="ib" data-act="queue" aria-label="接下来播放" aria-pressed="false"></button>
+      </div>
+    </header>
+
+    <div class="body">
+      <main id="view" tabindex="-1"></main>
+      <aside class="panel" hidden aria-label="歌词与队列">
+        <div class="tabs" role="tablist">
+          <button role="tab" data-tab="lyrics">歌词</button>
+          <button role="tab" data-tab="queue">接下来</button>
+        </div>
+        <ol class="lyr"></ol>
+        <div class="que"></div>
+      </aside>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="主要页面">
+    <a href="#home" data-nav="home">现在就听</a>
+    <a href="#albums" data-nav="albums">唱片</a>
+    <a href="#search" data-nav="search">搜索</a>
+    <a href="#liked" data-nav="liked">喜欢</a>
+  </nav>
+</div>
+
+<section class="full" hidden aria-label="正在播放">
+  <button class="ib full-close" data-act="full" aria-label="收起"></button>
+  <div class="full-left">
+    <img class="full-cover" alt="">
+    <h2 class="full-title"></h2>
+    <p class="full-sub"></p>
+    <div class="full-prog"><input class="seek" type="range" min="0" max="1000" value="0" aria-label="进度"><div><span class="t0">0:00</span><span class="t1">–:––</span></div></div>
+    <div class="full-ctl">
+      <button class="ib" data-act="shuffle" aria-label="随机播放"></button>
+      <button class="ib" data-act="prev" aria-label="上一首"></button>
+      <button class="ib big" data-act="toggle" aria-label="播放"></button>
+      <button class="ib" data-act="next" aria-label="下一首"></button>
+      <button class="ib" data-act="repeat" aria-label="循环"></button>
+    </div>
+  </div>
+  <ol class="full-lyr"></ol>
+</section>
+
+<div class="menu" hidden role="menu"></div>
+<p class="toast" role="status" aria-live="polite"></p>
+
+<script src="../../js/data.js"></script>
+<script src="../../js/lrc.js"></script>
+<script src="../shared/icons.js"></script>
+<script src="../shared/engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
