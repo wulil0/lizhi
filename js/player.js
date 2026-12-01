@@ -55,6 +55,8 @@
   let tried = [];        // 当前曲目已尝试失败的格式
   let pendingSeek = 0;
   let lastSaved = -1;
+  let trackRequest = 0;
+  let audioRequest = 0;
   const audio = new Audio();
   audio.preload = "metadata";
   const vol = parseFloat(store.get(VOLUME_KEY));
@@ -78,31 +80,59 @@
     return f ? { fmt: f, key: filesOf(audioField)[f] } : null;
   }
 
-  async function load(i, { autoplay = true, at = 0 } = {}) {
+  function load(i, { autoplay = true, at = 0 } = {}) {
     if (!queue[i]) return;
+    const request = ++trackRequest;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
     idx = i; tried = []; lyrics = []; lyricIdx = -1; pendingSeek = at;
     const { albumId, track } = cur();
     ui.show(); ui.setTrack(album(albumId), track); ui.setLyrics(null);
-    await loadAudio(autoplay);
+    loadAudio(autoplay);
     prefetchNext();
     document.dispatchEvent(new CustomEvent("lizhi:track", { detail: { albumId, n: track.n } }));
     mediaSession();
     saveState();
     if (track.lyrics) {
       source.text(track.lyrics)
-        .then((t) => { if (cur() && cur().track === track) { lyrics = parseLRC(t); ui.setLyrics(lyrics); } })
-        .catch((e) => { console.warn("[player] 歌词加载失败", e); ui.setLyrics([]); });
+        .then((t) => {
+          if (request !== trackRequest) return;
+          const lines = parseLRC(t);
+          if (/^\s*\[sync:unverified\]\s*$/mi.test(t)) {
+            ui.setLyrics(lines, "歌词时间待核对", false);
+            return;
+          }
+          lyrics = lines;
+          ui.setLyrics(lyrics);
+        })
+        .catch((e) => {
+          if (request !== trackRequest) return;
+          console.warn("[player] 歌词加载失败", e);
+          ui.setLyrics([]);
+        });
     } else if (track.note) ui.setLyrics([], track.note);
     else ui.setLyrics([]);
   }
 
   async function loadAudio(autoplay) {
+    const request = ++audioRequest;
     const pick = pickFormat(cur().track.audio);
     if (!pick) { ui.error("这首歌没有当前浏览器能播放的格式"); return; }
     ui.setFormat(pick.fmt, formatsOf(cur().track.audio).filter((f) => !tried.includes(f)).length > 1);
+    let url;
+    try { url = await source.url(pick.key); }
+    catch (e) {
+      if (request === audioRequest) ui.error("音频加载失败");
+      return;
+    }
+    if (request !== audioRequest) return;
     audio.dataset.fmt = pick.fmt;
-    audio.src = await source.url(pick.key);
-    if (autoplay) audio.play().catch(() => { ui.setPlaying(false); armGestureResume(); });
+    audio.src = url;
+    if (autoplay) audio.play().catch(() => {
+      if (request !== audioRequest) return;
+      ui.setPlaying(false); armGestureResume();
+    });
   }
 
   // 自动播放被浏览器拦下后，之后任意点按/按键都尝试恢复，直到真正播起来或用户手动接管；
@@ -177,7 +207,7 @@
   function saveState() {
     const c = cur();
     if (!c) return;
-    try { sessionStorage.setItem(STATE_KEY, JSON.stringify({ albumId: c.albumId, n: c.track.n, time: audio.currentTime || 0 })); } catch (e) { /* 隐私模式等情况下不保存 */ }
+    try { sessionStorage.setItem(STATE_KEY, JSON.stringify({ albumId: c.albumId, n: c.track.n, time: pendingSeek || audio.currentTime || 0 })); } catch (e) { /* 隐私模式等情况下不保存 */ }
   }
 
   function mediaSession() {
@@ -254,6 +284,7 @@
     // 当前没有真实歌词行激活时（前奏、间奏），给下一行真实歌词加 .next，前面显示跳动的 ♪
     function markNext() {
       lines.querySelectorAll(".next").forEach((el) => el.classList.remove("next"));
+      if (lines.classList.contains("untimed")) return;
       const active = lines.children[lyricIdx];
       if (active && !active.classList.contains("gap") && !active.classList.contains("lp-empty") && !active.classList.contains("lp-note")) return;
       const start = lyricIdx < 0 ? 0 : lyricIdx + 1;
@@ -292,8 +323,15 @@
         $(".p-dur").textContent = fmtTime(d);
         seek.style.setProperty("--p", `${d ? (t / d) * 100 : 0}%`);
       },
-      setLyrics(ls, note) {
+      setLyrics(ls, note, timed = true) {
+        lines.classList.toggle("untimed", !timed);
         if (ls === null) { lines.innerHTML = `<li class="lp-empty">歌词加载中……</li>`; return; }
+        if (!timed) {
+          lines.innerHTML = `<li class="lp-note">${esc(note)}</li>` + ls.filter((l) => l.text)
+            .map((l) => `<li>${esc(l.text)}</li>`).join("");
+          lines.scrollTop = 0;
+          return;
+        }
         lines.innerHTML = ls.length
           ? ls.map((l) => (l.text ? `<li><button data-t="${l.t}">${esc(l.text)}</button></li>` : `<li class="gap"><button data-t="${l.t}" aria-label="间奏">· · ·</button></li>`)).join("")
           : note ? `<li class="lp-note">${esc(note)}</li>`
@@ -347,7 +385,7 @@
       pendingSeek = audio.currentTime;
       loadAudio(!audio.paused);
     },
-    stop() { disarmGestureResume(); audio.pause(); audio.removeAttribute("src"); audio.load(); queue = []; idx = -1; ui.hide(); try { sessionStorage.removeItem(STATE_KEY); } catch (e) { /* 忽略 */ } document.dispatchEvent(new CustomEvent("lizhi:track", { detail: null })); },
+    stop() { ++trackRequest; ++audioRequest; disarmGestureResume(); audio.pause(); audio.removeAttribute("src"); audio.load(); queue = []; idx = -1; ui.hide(); try { sessionStorage.removeItem(STATE_KEY); } catch (e) { /* 忽略 */ } document.dispatchEvent(new CustomEvent("lizhi:track", { detail: null })); },
   };
   window.LizhiPlayer = api;
 
@@ -369,7 +407,8 @@
       api.ready = true;
       document.body.classList.add("player-ready");
       document.dispatchEvent(new CustomEvent("lizhi:player-ready"));
-      // 跨页面接着播：恢复上一页的曲目和进度，定位完成后接着播（浏览器不允许自动播放时静默失败，停在暂停状态）
+      // 完整刷新后恢复曲目和进度；等待清单期间手动选择的曲目优先。
+      if (cur()) return;
       const s = JSON.parse(sessionStorage.getItem(STATE_KEY) || "null");
       if (s && api.hasAlbum(s.albumId)) {
         const ts = api.tracks(s.albumId);

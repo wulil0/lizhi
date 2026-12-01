@@ -148,7 +148,10 @@
     const dlg = $("#sheet");
     if (!dlg || !dlg.open || dlg.classList.contains("closing")) return;
     dlg.classList.add("closing");
-    setTimeout(() => { dlg.close(); dlg.classList.remove("closing"); document.body.style.overflow = ""; }, 170);
+    setTimeout(() => {
+      if (!dlg.classList.contains("closing")) return;
+      dlg.close(); dlg.classList.remove("closing"); document.body.style.overflow = "";
+    }, 170);
     if (useHash() && location.hash) history.replaceState(null, "", location.pathname + location.search);
     const back = $(`.album[data-id="${sheetList[sheetIdx]}"]`);
     if (back) back.focus({ preventScroll: true });
@@ -264,6 +267,10 @@
   }
 
   // ---------- 无刷新切页：换页不换播放器 ----------
+  const basePath = new URL(".", location.href).pathname;
+  const pages = new Map([["", "index"], ["index.html", "index"], ["albums.html", "albums"], ["places.html", "places"], ["timeline.html", "timeline"]]);
+  const pageAt = (url) => url.pathname.startsWith(basePath) && pages.get(url.pathname.slice(basePath.length));
+  let navigation = 0;
   function markNav() {
     const href = { index: "index.html", albums: "albums.html", places: "places.html", timeline: "timeline.html" }[page];
     $$(".nav a").forEach((a) => { if (a.getAttribute("href") === href) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
@@ -277,14 +284,30 @@
     markNav();
   }
   async function navigate(url, { push = true } = {}) {
+    const request = ++navigation;
     let doc;
     try {
-      const r = await fetch(url, { cache: "no-cache" });
+      const r = await fetch(url.href, { cache: "no-cache" });
       if (!r.ok) throw new Error("HTTP " + r.status);
       doc = new DOMParser().parseFromString(await r.text(), "text/html");
-      if (!doc.querySelector("#masthead") || !doc.querySelector("#footer")) throw new Error("not a site page");
-    } catch (e) { location.href = url; return; }
-    // 只换页眉与页脚之间的正文：页眉（搜索框绑定在里面）、页脚、脚本、弹层、播放条都不动
+      if (doc.body.dataset.page !== pageAt(url) || !doc.querySelector("#masthead") || !doc.querySelector("#footer")) {
+        throw new Error("not a site page");
+      }
+    } catch (e) {
+      if (request === navigation) {
+        if (push) location.assign(url.href);
+        else location.replace(url.href);
+      }
+      return;
+    }
+    if (request !== navigation) return;
+    // 只换页眉与页脚之间的正文，保留搜索框和播放器实例。
+    const dlg = $("#sheet");
+    if (dlg && dlg.open) {
+      dlg.close();
+      dlg.classList.remove("closing");
+      document.body.style.overflow = "";
+    }
     const masthead = $("#masthead"), footer = $("#footer");
     const range = [];
     for (let n = masthead.nextSibling; n && n !== footer; n = n.nextSibling) range.push(n);
@@ -296,22 +319,22 @@
     document.title = doc.title;
     page = doc.body.dataset.page;
     document.body.dataset.page = page;
-    if (push) history.pushState(null, "", url);
+    if (push) history.pushState(null, "", url.href);
     window.scrollTo(0, 0);
     initPage();
   }
   document.addEventListener("click", (e) => {
     const a = e.target.closest("a[href]");
     if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    const href = a.getAttribute("href");
-    if (!href || a.target === "_blank" || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("http")) return;
-    const url = new URL(href, location.href);
-    if (url.origin !== location.origin || !/\\.html$/.test(url.pathname)) return;
-    if (url.pathname === location.pathname) return; // 同页锚点：走默认行为 + hashchange
+    if (location.protocol === "file:" || a.hasAttribute("download") || (a.target && a.target !== "_self")) return;
+    const url = new URL(a.href);
+    if (url.origin !== location.origin || !pageAt(url)) return;
+    if (pageAt(url) === page && url.hash && url.hash !== "#live") return; // 同页专辑链接交给 hashchange
     e.preventDefault();
-    navigate(url.href);
+    if (url.href === location.href || (pageAt(url) === "index" && page === "index")) { ++navigation; return; }
+    navigate(url);
   });
-  window.addEventListener("popstate", () => { navigate(location.href, { push: false }); });
+  window.addEventListener("popstate", () => { navigate(new URL(location.href), { push: false }); });
 
   initPage();
 })();
