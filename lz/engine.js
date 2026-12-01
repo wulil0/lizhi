@@ -3,7 +3,12 @@
 // 依赖页面先加载 /js/data.js（ALBUMS、PLACES、TIMELINE）和 /js/lrc.js（LizhiLRC）。
 // 曲目清单、签名音频、歌词和搜索索引走同源 /api/、/lrc/、/search-index.json：线上由 nginx 接到签名服务和
 // lizhi 站点目录（见 deploy/lz.wulill.bond.nginx.conf），本地用 scripts/preview-server.mjs 转发到线上。
-// 界面只通过 Lizhi 对象和它发出的事件工作：track（换歌）、state（播放/暂停）、time、lyrics、line、queue、likes。
+// 界面只通过 Lizhi 对象和它发出的事件工作：track（换歌）、state（播放/暂停）、loading（签名中）、failed、time、
+// lyrics（null 加载中 / false 加载失败 / [] 没有歌词 / 数组）、line、queue、likes、index（歌词索引状态）。
+//
+// 播放正确性：每次播放意图分配一个序号（seq）。签名、歌词、媒体事件、出错重试都带着序号回来，
+// 序号不是当前的就丢弃，所以快速切歌时旧请求晚到也改不了新曲目。换曲时先把旧音源拿掉，
+// 拖进度、从某句开始都只记在新曲目上，等它的元数据到了再跳。
 (function () {
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const fmtTime = (t) => (isFinite(t) && t >= 0 ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "–:––");
@@ -13,55 +18,100 @@
   };
   const bus = new EventTarget();
   const emit = (type, detail) => bus.dispatchEvent(new CustomEvent(type, { detail }));
+  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 1200));
 
   // ---------- 数据 ----------
+  // 专辑本身（名字、年份、封面）来自静态的 data.js，马上就有，页面可以先画出来；
+  // 曲目来自 /api/manifest，到了才能播放。
   const albums = [];
   const byId = new Map();
   const trackKey = (t) => `${t.albumId}/${t.n}`;
   const tracksByKey = new Map();
+  const TYPE_RANK = { 录音室专辑: 0, 精选集: 1, 现场专辑: 2, 电影配乐单曲: 3 };
   let firstLines = new Map();   // trackKey -> 第一句歌词（来自搜索索引）
-  let lyricIndex = [];          // [{ key, text }]，全文歌词搜索用
+  let lyricIndex = [];          // [{ key, lines }]，全文歌词搜索用
+  let ready = false;
 
-  function pickAudio(audio) {
-    if (typeof audio === "string") return audio;
-    return audio.mp3 || audio.m4a || audio.aac || audio.flac || Object.values(audio)[0];
+  for (const a of ALBUMS) {
+    const album = { ...a, cover: `/assets/covers/400/${a.id}.webp`, coverLarge: `/assets/covers/800/${a.id}.webp`, tracks: [] };
+    albums.push(album);
+    byId.set(a.id, album);
+  }
+
+  // 一首歌的几种音源，按浏览器最稳的顺序排：MP3 → M4A/AAC → FLAC → 其他
+  function audioList(audio) {
+    if (typeof audio === "string") return [audio];
+    if (!audio || typeof audio !== "object") return [];
+    const order = ["mp3", "m4a", "aac", "flac"];
+    const keys = Object.keys(audio).sort((a, b) => (order.indexOf(a) + 1 || 9) - (order.indexOf(b) + 1 || 9));
+    return keys.map((k) => audio[k]).filter((v) => typeof v === "string" && v);
   }
 
   async function load() {
-    const manifest = await (await fetch("/api/manifest")).json();
-    for (const a of ALBUMS) {
-      const m = manifest.albums[a.id];
-      const album = {
-        ...a,
-        cover: `/assets/covers/400/${a.id}.webp`,
-        coverLarge: `/assets/covers/800/${a.id}.webp`,
-        tracks: [],
-      };
-      for (const t of (m && m.tracks) || []) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    let manifest;
+    try {
+      const r = await fetch("/api/manifest", { signal: ctrl.signal });
+      if (!r.ok) throw new Error("曲目清单 HTTP " + r.status);
+      manifest = await r.json();
+    } finally { clearTimeout(timer); }
+    if (!manifest || typeof manifest.albums !== "object" || !manifest.albums) throw new Error("曲目清单格式不对");
+    tracksByKey.clear();
+    for (const album of albums) {
+      album.tracks = [];
+      const m = manifest.albums[album.id];
+      for (const t of (m && Array.isArray(m.tracks) && m.tracks) || []) {
+        const sources = t && t.title && t.n != null ? audioList(t.audio) : [];
+        if (!sources.length) continue;   // 缺字段的条目跳过，不拖垮整张唱片
         const track = {
-          albumId: a.id, n: t.n, title: t.title, note: t.note || "",
-          audio: pickAudio(t.audio),
+          albumId: album.id, n: t.n, title: String(t.title), note: t.note || "",
+          sources, audio: sources[0],
           lyrics: t.lyrics ? new URL(t.lyrics, location.href).pathname : null,
         };
         track.key = trackKey(track);
         album.tracks.push(track);
         tracksByKey.set(track.key, track);
       }
-      albums.push(album);
-      byId.set(a.id, album);
     }
-    // 搜索索引不急：后台加载，到了再发一次 likes 事件让列表补上第一句歌词
-    fetch("/search-index.json").then((r) => r.json()).then((idx) => {
-      for (const t of idx.tracks) {
-        const key = `${t.a}/${t.n}`;
-        const lines = (t.l || "").split("\n").map((s) => s.trim()).filter(Boolean);
-        if (lines[0]) firstLines.set(key, lines[0]);
-        lyricIndex.push({ key, lines });
-      }
-      emit("index");
-    }).catch(() => {});
+    ready = true;
     restore();
+    idle(loadIndex);   // 全文索引不急：空闲时或者进搜索页时再拉
     return { albums, places: PLACES, timeline: TIMELINE };
+  }
+
+  // 搜索索引：idle → loading → ready / failed。到了或失败都发 index 事件，界面据此刷新
+  let indexState = "idle", indexP = null;
+  function loadIndex() {
+    if (indexP || indexState === "ready") return indexP;
+    indexState = "loading"; emit("index", indexState);
+    indexP = fetch("/search-index.json")
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((idx) => {
+        firstLines = new Map(); lyricIndex = [];
+        for (const t of idx.tracks || []) {
+          const key = `${t.a}/${t.n}`;
+          const lines = (t.l || "").split("\n").map((s) => s.trim()).filter(Boolean);
+          if (lines[0]) firstLines.set(key, lines[0]);
+          lyricIndex.push({ key, lines });
+        }
+        indexState = "ready"; emit("index", indexState);
+      })
+      .catch(() => { indexState = "failed"; emit("index", indexState); })
+      .finally(() => { indexP = null; });
+    return indexP;
+  }
+
+  // 歌词按曲目缓存；失败不缓存，下次再试
+  const lrcCache = new Map();
+  function getLyrics(t) {
+    if (!t.lyrics) return Promise.resolve([]);
+    if (!lrcCache.has(t.key)) {
+      const p = fetch(t.lyrics).then((r) => (r.ok ? r.text() : Promise.reject(new Error("歌词 HTTP " + r.status)))).then((txt) => LizhiLRC.parseLRC(txt));
+      p.catch(() => lrcCache.delete(t.key));
+      lrcCache.set(t.key, p);
+    }
+    return lrcCache.get(t.key);
   }
 
   // ---------- 播放 ----------
@@ -69,53 +119,119 @@
   audio.preload = "metadata";
   audio.volume = store.get("volume", 0.8);
   let queue = [];          // 播放顺序里的 trackKey
+  let base = [];           // 打乱之前的顺序：关掉随机时按它还原
   let pos = -1;
   let shuffle = store.get("shuffle", false);
   let repeat = store.get("repeat", "off");   // off | all | one
   let lyrics = [];
   let line = -1;
-  let pendingSeek = 0;
+  let pendingSeek = 0;     // 只属于当前曲目：元数据到了再跳
+  let seq = 0;             // 播放意图序号
+  let intent = 0;          // 点击序号：“从这一句开始”要先等歌词，期间又点了别的就作废
+  let attempt = 0;         // 同一首歌的第几次取音源（重签、换格式）
+  let srcI = 0, tries = 0, loading = false, failed = false, signedAt = 0, playedSeq = -1;
+  const SIGN_FRESH = 50 * 60e3;   // 签名链接有效 2 小时，服务端会复用 1 小时内签过的：暂停超过 50 分钟就重签
   const durations = store.get("durations", {});
 
   const current = () => tracksByKey.get(queue[pos]) || null;
+  const hasSrc = () => !!audio.getAttribute("src");
 
   async function signed(key) {
     const r = await fetch("/api/sign?key=" + encodeURIComponent(key));
     if (!r.ok) throw new Error("签名失败 " + r.status);
-    return (await r.text()).trim();
+    const url = (await r.text()).trim();
+    if (!/^https?:\/\//.test(url)) throw new Error("签名返回的不是地址");
+    return url;
   }
 
-  async function start(autoplay = true, at = 0) {
+  function stopAudio() {
+    if (!hasSrc()) return;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  }
+
+  // 换到当前曲目。autoplay=false 时只摆好（恢复上次、空播放器里加歌），等用户按播放再签名
+  function start(autoplay = true, at = 0) {
     const t = current();
     if (!t) return;
-    lyrics = []; line = -1; pendingSeek = at;
+    const my = ++seq;
+    lyrics = []; line = -1; pendingSeek = at; failed = false;
+    stopAudio();
     emit("track", t);
+    emit("failed", false);
     emit("lyrics", null);
-    addRecent(t.key);
+    emit("time", { t: at, d: durations[t.key] || 0 });
     saveState();
-    if (t.lyrics) {
-      fetch(t.lyrics).then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then((txt) => {
-        if (current() !== t) return;
-        lyrics = LizhiLRC.parseLRC(txt);
-        emit("lyrics", lyrics);
-      }).catch(() => { if (current() === t) emit("lyrics", []); });
-    } else emit("lyrics", []);
-    try {
-      audio.src = await signed(t.audio);
-      if (current() !== t) return;
-      if (autoplay) await audio.play().catch(() => emit("state", false));
-    } catch (e) {
-      emit("error", "这首暂时放不了");
-    }
     mediaSession(t);
+    loadLyrics(t, my);
+    if (autoplay) return attach(t, my, 0);
   }
+  function loadLyrics(t, my) {
+    getLyrics(t).then((ls) => {
+      if (my !== seq) return;
+      lyrics = ls;
+      line = LizhiLRC.lineAt(ls, hasSrc() ? audio.currentTime : pendingSeek);
+      emit("lyrics", ls); emit("line", line);
+    }).catch(() => { if (my === seq) emit("lyrics", false); });
+  }
+
+  // 签名并播放第 i 个音源
+  async function attach(t, my, i) {
+    const a = ++attempt;
+    if (i !== srcI) tries = 0;
+    srcI = i;
+    loading = true; emit("loading", true);
+    try {
+      const url = await signed(t.sources[i]);
+      if (my !== seq || a !== attempt) return;
+      signedAt = Date.now();
+      audio.src = url;
+      await audio.play();
+    } catch (e) {
+      if (my !== seq || a !== attempt) return;
+      if (e && e.name === "AbortError") return;                    // 被新的加载或暂停打断，不算失败
+      if (e && e.name === "NotAllowedError") { emit("state", false); return; }   // 浏览器要求再点一下
+      fail(t, my, a);
+    } finally {
+      if (my === seq && a === attempt) { loading = false; emit("loading", false); }
+    }
+  }
+  // 出错：先重签同一个音源一次（链接可能过期），再换下一种格式，都不行就停在这首、等用户点重试
+  function fail(t, my, a) {
+    if (my !== seq || a !== attempt) return;
+    const at = hasSrc() && audio.currentTime > 0 ? audio.currentTime : pendingSeek;
+    pendingSeek = at;
+    if (tries < 1) { tries++; return attach(t, my, srcI); }
+    if (srcI + 1 < t.sources.length) return attach(t, my, srcI + 1);
+    stopAudio();
+    loading = false; failed = true;
+    emit("loading", false);
+    emit("failed", true);
+    emit("error", "这首暂时放不了，点播放键重试");
+  }
+  function retry() {
+    const t = current(); if (!t) return;
+    const wasFailed = failed;
+    failed = false; tries = 0; emit("failed", false);
+    if (hasSrc() && audio.currentTime > 0) pendingSeek = audio.currentTime;
+    return attach(t, seq, wasFailed ? 0 : srcI);   // 彻底失败过就从第一种格式重来
+  }
+
+  function shuffled(a) {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  function queueChanged() { emit("queue", upNext()); saveState(); }
 
   function setQueue(keys, startAt = 0, at = 0) {
     if (!keys.length) return;
+    intent++;
+    base = keys.slice();
     if (shuffle) {
       const first = keys[startAt];
-      const rest = keys.filter((_, i) => i !== startAt).sort(() => Math.random() - 0.5);
-      queue = [first, ...rest]; pos = 0;
+      queue = [first, ...shuffled(keys.filter((_, i) => i !== startAt))]; pos = 0;
     } else { queue = keys.slice(); pos = startAt; }
     emit("queue", upNext());
     return start(true, at);
@@ -124,17 +240,21 @@
   const api = {
     esc, fmtTime, bus, store,
     on: (type, fn) => bus.addEventListener(type, (e) => fn(e.detail)),
-    load,
+    load, loadIndex,
     album: (id) => byId.get(id),
     track: (key) => tracksByKey.get(key),
     get albums() { return albums; },
+    get ready() { return ready; },
+    get indexState() { return indexState; },
     allTracks: () => albums.flatMap((a) => a.tracks),
     firstLine: (key) => firstLines.get(key) || "",
     duration: (key) => durations[key],
     current,
-    get playing() { return !audio.paused && !!audio.src; },
-    get time() { return audio.currentTime || 0; },
-    get length() { return audio.duration || durations[current()?.key] || 0; },
+    get playing() { return !audio.paused && hasSrc(); },
+    get loading() { return loading; },
+    get failed() { return failed; },
+    get time() { return hasSrc() && audio.readyState > 0 ? audio.currentTime : pendingSeek; },
+    get length() { return (hasSrc() && isFinite(audio.duration) && audio.duration) || durations[current()?.key] || 0; },
     get lyrics() { return lyrics; },
     get line() { return line; },
     get shuffle() { return shuffle; },
@@ -147,49 +267,71 @@
       const i = n == null ? 0 : Math.max(0, a.tracks.findIndex((t) => t.n === n));
       return setQueue(a.tracks.map((t) => t.key), i);
     },
-    playKeys(keys, i = 0, at = 0) { return setQueue(keys, i, at); },
+    playKeys(keys, i = 0, at = 0) { return setQueue(keys.filter((k) => tracksByKey.has(k)), i, at); },
     playTrack(key, at = 0) {
       const t = tracksByKey.get(key); if (!t) return;
       const a = byId.get(t.albumId);
       return setQueue(a.tracks.map((x) => x.key), a.tracks.indexOf(t), at);
     },
     shuffleAlbum(id) {
-      const a = byId.get(id); if (!a) return;
+      const a = byId.get(id); if (!a || !a.tracks.length) return;
       shuffle = true; store.set("shuffle", true); emit("modes");
       return setQueue(a.tracks.map((t) => t.key), Math.floor(Math.random() * a.tracks.length));
     },
     toggle() {
-      if (!current()) { const a = albums.find((x) => x.tracks.length); return a && api.playAlbum(a.id); }
-      if (!audio.src) return start(true, pendingSeek);
-      audio.paused ? audio.play() : audio.pause();
+      const t = current();
+      if (!t) { const a = albums.find((x) => x.tracks.length); return a && api.playAlbum(a.id); }
+      if (loading) return;
+      if (failed || !hasSrc()) return retry();
+      if (audio.paused) {
+        // 停了很久，签名链接快过期：重签后从原位置继续
+        if (Date.now() - signedAt > SIGN_FRESH) { pendingSeek = audio.currentTime; tries = 0; return attach(t, seq, srcI); }
+        audio.play().catch((e) => { if (e.name !== "AbortError") emit("state", false); });
+      } else audio.pause();
     },
+    retry,
+    retryLyrics() { const t = current(); if (t) { emit("lyrics", null); loadLyrics(t, seq); } },
     next(auto) {
       if (!queue.length) return;
       if (auto && repeat === "one") { audio.currentTime = 0; return audio.play(); }
       if (pos < queue.length - 1) pos++;
       else if (repeat === "all" || !auto) pos = 0;
       else { audio.pause(); return; }
-      emit("queue", upNext());
+      queueChanged();
       return start(true);
     },
     prev() {
-      if (audio.currentTime > 3 || pos <= 0) { audio.currentTime = 0; return; }
-      pos--; emit("queue", upNext()); return start(true);
+      if (api.time > 3 || pos <= 0) return api.seek(0);
+      pos--; queueChanged(); return start(true);
     },
     seek(t) {
-      if (!audio.src) { pendingSeek = t; return start(true, t); }
-      audio.currentTime = Math.max(0, Math.min(t, (audio.duration || t + 1) - 0.25));
+      if (!current()) return;
+      t = Math.max(0, t);
+      if (!hasSrc() || audio.readyState < 1) {
+        // 新音源还没到（或者是刷新后还没按播放）：只记下位置，留给这首歌
+        pendingSeek = t;
+        emit("time", { t, d: api.length });
+        line = LizhiLRC.lineAt(lyrics, t); emit("line", line);
+        saveState();
+        return;
+      }
+      audio.currentTime = Math.min(t, (audio.duration || t + 1) - 0.25);
     },
     seekLine(i) { const l = lyrics[i]; if (l) api.seek(l.t); },
     setVolume(v) { audio.volume = Math.max(0, Math.min(1, v)); store.set("volume", audio.volume); emit("volume", audio.volume); },
     toggleShuffle() {
       shuffle = !shuffle; store.set("shuffle", shuffle);
       if (queue.length) {
-        const cur = queue[pos];
         const rest = queue.slice(pos + 1);
-        queue = [...queue.slice(0, pos + 1), ...(shuffle ? rest.sort(() => Math.random() - 0.5) : rest)];
-        pos = queue.indexOf(cur);
-        emit("queue", upNext());
+        let next;
+        if (shuffle) next = shuffled(rest);
+        else {
+          // 还原：剩下的歌按原来的顺序排；后来手动加的（不在原顺序里）保持在最前面
+          const rank = new Map(base.map((k, i) => [k, i]));
+          next = rest.slice().sort((a, b) => (rank.has(a) ? rank.get(a) : -1) - (rank.has(b) ? rank.get(b) : -1));
+        }
+        queue = [...queue.slice(0, pos + 1), ...next];
+        queueChanged();
       }
       emit("modes");
     },
@@ -202,26 +344,29 @@
       emit("modes");
       const t = current(); if (!t) return;
       emit("track", t); emit("queue", upNext());
-      if (lyrics.length) { emit("lyrics", lyrics); emit("line", line); }
+      emit("lyrics", lyrics); emit("line", line);
       emit("state", api.playing);
-      emit("time", { t: audio.currentTime || pendingSeek, d: audio.duration || durations[t.key] || 0 });
+      emit("time", { t: api.time, d: api.length });
     },
 
     // ---------- 队列 ----------
+    // 播放器空着时，“下一首播放”“加到队列末尾”只把这一首摆进播放器，不自动开始；返回 "ready" 让界面提示
     upNext: () => upNext(),
     playNext(key) {
-      if (!current()) return api.playTrack(key);
-      queue.splice(pos + 1, 0, key); emit("queue", upNext());
+      if (!tracksByKey.has(key)) return;
+      if (!current()) return readyOne(key);
+      queue.splice(pos + 1, 0, key); queueChanged();
     },
     addToQueue(key) {
-      if (!current()) return api.playTrack(key);
-      queue.push(key); emit("queue", upNext());
+      if (!tracksByKey.has(key)) return;
+      if (!current()) return readyOne(key);
+      queue.push(key); queueChanged();
     },
     removeFromQueue(offset) {   // offset：upNext() 里的下标
-      queue.splice(pos + 1 + offset, 1); emit("queue", upNext());
+      queue.splice(pos + 1 + offset, 1); queueChanged();
     },
-    jumpInQueue(offset) { pos = pos + 1 + offset; emit("queue", upNext()); return start(true); },
-    clearQueue() { queue = queue.slice(0, pos + 1); emit("queue", upNext()); },
+    jumpInQueue(offset) { pos = pos + 1 + offset; queueChanged(); return start(true); },
+    clearQueue() { queue = queue.slice(0, pos + 1); queueChanged(); },
 
     // ---------- 喜欢、最近播放 ----------
     liked: (key) => likes.has(key),
@@ -238,48 +383,58 @@
     },
 
     // ---------- 搜索：专辑、歌名、歌词 ----------
+    // 返回各类的前 limit 条和真实总数；歌词同歌名同一句的多个版本合成一条，versions 里按录音室、精选、现场排
     search(q, limit = 20) {
       q = q.trim().toLowerCase();
-      if (!q) return { albums: [], tracks: [], lines: [] };
+      const empty = { albums: [], tracks: [], tracksTotal: 0, lines: [], linesTotal: 0, indexState };
+      if (!q) return empty;
       const has = (s) => String(s || "").toLowerCase().includes(q);
-      const res = {
-        albums: albums.filter((a) => has(a.title) || has(a.en) || String(a.year) === q),
-        tracks: api.allTracks().filter((t) => has(t.title)).slice(0, limit),
-        lines: [],
-      };
-      // 同一首歌的现场版、精选版歌词相同：同歌名同一句只留第一个
-      const seen = new Set();
+      const tracks = api.allTracks().filter((t) => has(t.title));
+      const groups = new Map();
       for (const { key, lines } of lyricIndex) {
         const l = lines.find(has);
-        const id = l && tracksByKey.has(key) && `${tracksByKey.get(key).title}|${l}`;
-        if (id && !seen.has(id)) { seen.add(id); res.lines.push({ key, line: l }); }
-        if (res.lines.length >= limit) break;
+        const t = l && tracksByKey.get(key);
+        if (!t) continue;
+        const id = `${t.title}|${l}`;
+        if (groups.has(id)) groups.get(id).versions.push(key);
+        else groups.set(id, { line: l, versions: [key] });
       }
-      return res;
-    },
-    // 播放一首歌，并从含有这句词的那一行开始（歌词到了才跳）
-    playFromLine(key, text) {
-      const t = tracksByKey.get(key); if (!t) return;
-      api.playTrack(key);
-      const handler = (e) => {
-        const ls = e.detail; if (!ls || current() !== t) return;
-        bus.removeEventListener("lyrics", handler);
-        const i = ls.findIndex((l) => l.text && l.text.includes(text.trim()));
-        if (i >= 0) api.seek(ls[i].t);
+      const rank = (k) => { const a = byId.get(k.split("/")[0]); return (TYPE_RANK[a.type] ?? 9) * 10000 + (+a.year || 0); };
+      const lines = [...groups.values()].map((g) => { g.versions.sort((a, b) => rank(a) - rank(b)); g.key = g.versions[0]; return g; });
+      return {
+        albums: albums.filter((a) => has(a.title) || has(a.en) || String(a.year) === q),
+        tracks: tracks.slice(0, limit), tracksTotal: tracks.length,
+        lines: lines.slice(0, limit), linesTotal: lines.length,
+        indexState,
       };
-      bus.addEventListener("lyrics", handler);
+    },
+    // 播放一首歌，从含有这句词的那一行开始：先拿到歌词算出时间，再连同时间一起换曲，
+    // 所以上一首的进度不会被动，新歌第一声就从那一句开始
+    async playFromLine(key, text) {
+      const t = tracksByKey.get(key); if (!t) return;
+      const my = ++intent;
+      let at = 0;
+      try {
+        const ls = await getLyrics(t);
+        const i = ls.findIndex((l) => l.text && l.text.includes(text.trim()));
+        if (i >= 0) at = ls[i].t;
+      } catch {}
+      if (my !== intent) return;
+      return api.playTrack(key, at);
     },
 
     // ---------- 封面取色：返回 { r, g, b }，结果缓存 ----------
     color: (id) => coverColor(id),
     rgb: (c, a) => (a == null ? `rgb(${c.r} ${c.g} ${c.b})` : `rgb(${c.r} ${c.g} ${c.b} / ${a})`),
-    // 调到指定的明度（0–1），保持色相；用来把封面色压成能放白字的底，或提成能放黑字的底
-    shade(c, l, s) { const h = rgbToHsl(c); return hslToRgb(h.h, s == null ? h.s : s, l); },
-    // 饱和平涂色：海报方案用，保持色相、拉高饱和
-    poster(c) { const h = rgbToHsl(c); return hslToRgb(h.h, Math.max(0.55, Math.min(0.85, h.s * 1.6 + 0.2)), h.s < 0.08 ? 0.5 : Math.max(0.42, Math.min(0.56, h.l))); },
-    luminance(c) { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); },
   };
 
+  function readyOne(key) {
+    intent++;
+    base = [key]; queue = [key]; pos = 0;
+    emit("queue", upNext());
+    start(false);
+    return "ready";
+  }
   function upNext() { return queue.slice(pos + 1).map((k) => tracksByKey.get(k)).filter(Boolean); }
 
   const likes = new Set(store.get("likes", []));
@@ -288,27 +443,21 @@
     r.unshift(key); store.set("recent", r.slice(0, 40)); emit("recent");
   }
 
-  function saveState() { store.set("state", { queue, pos, at: Math.floor(audio.currentTime || pendingSeek || 0) }); }
+  function saveState() {
+    if (!ready) return;
+    store.set("state", { queue, base, pos, at: Math.floor(api.time || 0) });
+  }
   function restore() {
     const s = store.get("state", null);
-    if (!s || !s.queue || !s.queue.length) return;
+    if (!s || !Array.isArray(s.queue) || !s.queue.length) return;
+    const t0 = s.queue[s.pos];
     queue = s.queue.filter((k) => tracksByKey.has(k));
-    pos = Math.min(Math.max(0, s.pos), queue.length - 1);
-    pendingSeek = s.at || 0;
-    // 恢复时不自动播放（浏览器也不允许），只显示上次那首；歌词先加载好
-    const t = current();
-    if (t) {
-      setTimeout(() => {
-        emit("track", t); emit("queue", upNext());
-        if (t.lyrics) fetch(t.lyrics).then((r) => r.text()).then((txt) => {
-          if (current() !== t) return;
-          lyrics = LizhiLRC.parseLRC(txt); emit("lyrics", lyrics);
-          line = LizhiLRC.lineAt(lyrics, pendingSeek); emit("line", line);
-        }).catch(() => emit("lyrics", []));
-        else emit("lyrics", []);
-        emit("time", { t: pendingSeek, d: durations[t.key] || 0 });
-      });
-    }
+    base = Array.isArray(s.base) ? s.base.filter((k) => tracksByKey.has(k)) : queue.slice();
+    if (!queue.length) return;
+    pos = Math.max(0, queue.indexOf(t0));
+    emit("queue", upNext());
+    // 恢复时不自动播放（浏览器也不允许），只显示上次那首和位置
+    start(false, s.at || 0);
   }
 
   audio.addEventListener("loadedmetadata", () => {
@@ -318,6 +467,7 @@
   });
   let lastSave = 0;
   audio.addEventListener("timeupdate", () => {
+    if (!hasSrc()) return;
     emit("time", { t: audio.currentTime, d: audio.duration || 0 });
     const li = LizhiLRC.lineAt(lyrics, audio.currentTime);
     if (li !== line) { line = li; emit("line", line); }
@@ -330,30 +480,44 @@
     }
   });
   audio.addEventListener("play", () => emit("state", true));
-  audio.addEventListener("pause", () => emit("state", false));
+  audio.addEventListener("pause", () => { emit("state", false); saveState(); });
+  audio.addEventListener("seeked", saveState);
   audio.addEventListener("waiting", () => emit("buffering", true));
-  audio.addEventListener("playing", () => emit("buffering", false));
+  audio.addEventListener("playing", () => {
+    emit("buffering", false);
+    // 真的响了才算“最近播放”
+    if (playedSeq !== seq && current()) { playedSeq = seq; addRecent(current().key); }
+  });
   audio.addEventListener("ended", () => api.next(true));
-  audio.addEventListener("error", () => { if (audio.src) emit("error", "这首暂时放不了"); });
+  audio.addEventListener("error", () => { const t = current(); if (hasSrc() && t) fail(t, seq, attempt); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveState(); });
+  addEventListener("pagehide", saveState);
 
+  // 系统媒体控制：处理函数只设一次，元数据每次换曲时更新
+  if ("mediaSession" in navigator) {
+    const ms = navigator.mediaSession;
+    try {
+      ms.setActionHandler("play", () => api.toggle());
+      ms.setActionHandler("pause", () => audio.pause());
+      ms.setActionHandler("previoustrack", () => api.prev());
+      ms.setActionHandler("nexttrack", () => api.next());
+      ms.setActionHandler("seekto", (d) => api.seek(d.seekTime));
+    } catch {}
+  }
   function mediaSession(t) {
-    if (!("mediaSession" in navigator)) return;
+    if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
     const a = byId.get(t.albumId);
     navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: "李志", album: a.title, artwork: [{ src: new URL(a.coverLarge, location.href).href, sizes: "800x800", type: "image/webp" }] });
-    const ms = navigator.mediaSession;
-    ms.setActionHandler("play", () => audio.play());
-    ms.setActionHandler("pause", () => audio.pause());
-    ms.setActionHandler("previoustrack", () => api.prev());
-    ms.setActionHandler("nexttrack", () => api.next());
-    try { ms.setActionHandler("seekto", (d) => api.seek(d.seekTime)); } catch {}
   }
 
-  // 键盘：空格播放/暂停，← → 快退快进 5 秒，Shift + ← → 上一首/下一首（输入框里不拦截）
+  // 键盘：空格播放/暂停，← → 快退快进 5 秒，Shift + ← → 上一首/下一首。
+  // 只在焦点不在可操作元素上时处理：按钮、链接、输入框、滑块、标签、菜单、可滚动的歌词和队列都保留自己的按键行为。
   document.addEventListener("keydown", (e) => {
-    if (e.target.closest("input, textarea, select, [contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.closest && e.target.closest("input, textarea, select, button, a, summary, [contenteditable], [role=tab], [role=tablist], [role=menu], [role=menuitem], [role=slider], [role=button], .lyr, .full-lyr, .que")) return;
     if (e.code === "Space") { e.preventDefault(); api.toggle(); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); e.shiftKey ? api.next() : api.seek(audio.currentTime + 5); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); e.shiftKey ? api.prev() : api.seek(audio.currentTime - 5); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); e.shiftKey ? api.next() : api.seek(api.time + 5); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); e.shiftKey ? api.prev() : api.seek(api.time - 5); }
   });
 
   // ---------- 取色 ----------
@@ -394,10 +558,6 @@
     const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
     const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
     return { h: h / 6, s, l };
-  }
-  function hslToRgb(h, s, l) {
-    const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
-    return { r: f(0), g: f(8), b: f(4) };
   }
 
   window.Lizhi = api;

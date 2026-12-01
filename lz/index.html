@@ -23,15 +23,15 @@
     <a class="mark" href="#home"><span class="seal" aria-hidden="true">李</span><span>李志<small>唱片柜</small></span></a>
     <button class="ib sm side-toggle" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏（\）"></button>
   </div>
-  <label class="find"><span class="ico" data-icon="search"></span><input id="q" type="search" placeholder="专辑、歌名或一句歌词" autocomplete="off" enterkeyhint="search"><kbd>/</kbd></label>
+  <label class="find"><span class="ico" data-icon="search"></span><input id="q" type="search" placeholder="专辑、歌名或一句歌词" autocomplete="off" enterkeyhint="search" aria-label="搜索"><kbd>/</kbd></label>
   <nav>
-    <a href="#home" data-nav="home"><span class="ico" data-icon="home"></span>现在就听</a>
-    <a href="#albums" data-nav="albums"><span class="ico" data-icon="grid"></span>全部唱片</a>
-    <a href="#places" data-nav="places"><span class="ico" data-icon="pin"></span>歌里的地方</a>
-    <a href="#timeline" data-nav="timeline"><span class="ico" data-icon="clock"></span>年表</a>
+    <a href="#home" data-nav="home" title="现在就听"><span class="ico" data-icon="home"></span><span class="lbl">现在就听</span></a>
+    <a href="#albums" data-nav="albums" title="全部唱片"><span class="ico" data-icon="grid"></span><span class="lbl">全部唱片</span></a>
+    <a href="#places" data-nav="places" title="歌里的地方"><span class="ico" data-icon="pin"></span><span class="lbl">歌里的地方</span></a>
+    <a href="#timeline" data-nav="timeline" title="年表"><span class="ico" data-icon="clock"></span><span class="lbl">年表</span></a>
     <p class="group">我的</p>
-    <a href="#liked" data-nav="liked"><span class="ico" data-icon="heart"></span>喜欢的歌<b class="count" id="likeCount"></b></a>
-    <a href="#recent" data-nav="recent"><span class="ico" data-icon="history"></span>最近播放</a>
+    <a href="#liked" data-nav="liked" title="喜欢的歌"><span class="ico" data-icon="heart"></span><span class="lbl">喜欢的歌</span><b class="count" id="likeCount"></b></a>
+    <a href="#recent" data-nav="recent" title="最近播放"><span class="ico" data-icon="history"></span><span class="lbl">最近播放</span></a>
   </nav>
   <p class="side-note">非官方乐迷档案站<br><a href="https://lizhi.wulill.bond/">经典版 lizhi.wulill.bond</a></p>
  </div>
@@ -39,14 +39,23 @@
 
 <main id="view" tabindex="-1"></main>
 
+<!-- 曲目清单没取到时：页面照样能浏览，只是不能播放 -->
+<p class="banner glass" role="alert" hidden><span>曲目清单没有取到，暂时不能播放，唱片和年表照常能看。</span><button data-act="reload">重试</button></p>
+
+<!-- 平板、手机上歌词 / 队列是抽屉：点这层背景关闭 -->
+<div class="scrim" data-act="closepanel" hidden></div>
 <aside class="panel glass" hidden aria-label="歌词与队列">
-  <div class="seg" role="tablist" aria-label="切换">
-    <button role="tab" data-tab="lyrics">歌词</button>
-    <button role="tab" data-tab="queue">接下来</button>
-    <i class="seg-thumb" aria-hidden="true"></i>
+  <div class="panel-head">
+    <div class="seg" role="tablist" aria-label="歌词与队列">
+      <button role="tab" id="tab-lyrics" data-tab="lyrics" aria-controls="pane-lyrics" aria-selected="true">歌词</button>
+      <button role="tab" id="tab-queue" data-tab="queue" aria-controls="pane-queue" aria-selected="false" tabindex="-1">接下来</button>
+      <i class="seg-thumb" aria-hidden="true"></i>
+    </div>
+    <button class="ib sm panel-x" data-act="closepanel" aria-label="关闭歌词与队列" title="关闭（Esc）"></button>
   </div>
-  <ol class="lyr" role="tabpanel"></ol>
-  <div class="que" role="tabpanel" hidden></div>
+  <ol class="lyr" id="pane-lyrics" role="tabpanel" aria-labelledby="tab-lyrics"></ol>
+  <div class="que" id="pane-queue" role="tabpanel" aria-labelledby="tab-queue" hidden></div>
+  <button class="back-now glass" data-act="backnow" hidden>回到当前句</button>
 </aside>
 
 <div class="player glass" role="region" aria-label="播放器">
@@ -55,11 +64,11 @@
     <span class="np-text"><b class="np-title">还没有在放</b><span class="np-sub">点一张唱片开始</span></span>
   </button>
   <div class="ctl">
-    <button class="ib sm" data-act="shuffle" aria-label="随机播放" title="随机播放"></button>
+    <button class="ib sm" data-act="shuffle" aria-label="随机播放" aria-pressed="false" title="随机播放"></button>
     <button class="ib" data-act="prev" aria-label="上一首" title="上一首（Shift + ←）"></button>
     <button class="ib big" data-act="toggle" aria-label="播放" title="播放 / 暂停（空格）"></button>
     <button class="ib" data-act="next" aria-label="下一首" title="下一首（Shift + →）"></button>
-    <button class="ib sm" data-act="repeat" aria-label="循环" title="循环"></button>
+    <button class="ib sm" data-act="repeat" aria-label="循环：关" aria-pressed="false" title="循环"></button>
   </div>
   <div class="prog"><span class="t0">0:00</span><input class="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="进度"><span class="t1">–:––</span></div>
   <div class="tools">
@@ -74,11 +83,11 @@
   <a href="#home" data-nav="home"><span class="ico" data-icon="home"></span>现在就听</a>
   <a href="#albums" data-nav="albums"><span class="ico" data-icon="grid"></span>唱片</a>
   <a href="#search" data-nav="search"><span class="ico" data-icon="search"></span>搜索</a>
-  <a href="#liked" data-nav="liked"><span class="ico" data-icon="heart"></span>喜欢</a>
+  <a href="#library" data-nav="library" data-also="liked recent places timeline"><span class="ico" data-icon="library"></span>我的</a>
 </nav>
 
 <!-- 全屏正在播放。data-mode：art（封面模式）/ lyrics（歌词模式）。
-     手机：两种模式切换；桌面：左栏封面与控制，右栏歌词，歌词模式关掉时左栏居中 -->
+     手机：两种模式切换；桌面：左栏封面与控制，右栏歌词，歌词模式关掉时左栏居中；矮的横屏：封面在左、控制在右 -->
 <section class="full" hidden aria-label="正在播放" role="dialog" aria-modal="true" data-mode="art">
   <div class="full-bg" aria-hidden="true"><img alt=""></div>
   <button class="grab" data-act="full" aria-label="收起（Esc）"><i></i></button>
@@ -91,11 +100,11 @@
     </div>
     <div class="full-prog"><input class="seek" type="range" min="0" max="1000" value="0" aria-label="进度"><div><span class="t0">0:00</span><span class="t1">–:––</span></div></div>
     <div class="full-ctl">
-      <button class="ib sm" data-act="shuffle" aria-label="随机播放"></button>
+      <button class="ib sm" data-act="shuffle" aria-label="随机播放" aria-pressed="false"></button>
       <button class="ib" data-act="prev" aria-label="上一首"></button>
       <button class="ib big" data-act="toggle" aria-label="播放"></button>
       <button class="ib" data-act="next" aria-label="下一首"></button>
-      <button class="ib sm" data-act="repeat" aria-label="循环"></button>
+      <button class="ib sm" data-act="repeat" aria-label="循环：关" aria-pressed="false"></button>
     </div>
     <div class="full-tools">
       <button class="ib sm" data-act="mode" aria-label="歌词" aria-pressed="false" title="歌词"></button>
@@ -103,7 +112,8 @@
       <button class="ib sm" data-act="fullqueue" aria-label="接下来" title="接下来"></button>
     </div>
   </div>
-  <ol class="full-lyr"></ol>
+  <ol class="full-lyr" aria-label="歌词"></ol>
+  <button class="back-now glass" data-act="backnow" hidden>回到当前句</button>
 </section>
 
 <div class="menu glass" hidden role="menu"></div>
