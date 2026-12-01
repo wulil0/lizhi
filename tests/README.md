@@ -3,6 +3,8 @@
 | 路径 | 用途 |
 |---|---|
 | `lrc.test.js` | LRC 歌词解析单元测试 |
+| `lz-engine.test.js` | lz 播放引擎（`lz/engine.js`）的回归测试：用假的 Audio 和可控延迟的请求复现快速切歌、从某句歌词起播、队列存盘、随机还原、空播放器加歌、失败重试与换格式、歌词索引状态、清单格式校验 |
+| `test_signer.py` | 签名服务（`deploy/signer/lizhi-signer.py`）的单元测试：用 AWS 文档的公开示例核对签名算法，路径白名单、缓存上限、清单合并请求与旧清单兜底、接口与错误不泄露细节、请求数上限 |
 | `fixtures/` | 合成的测试数据：几段纯音（不是任何真实歌曲）、测试歌词、曲目清单，目录结构与线上对象存储约定一致 |
 | `player-preview.html` | 开发用跳转页：写入播放器测试配置后跳到指定页面，方便本地或无头浏览器截图 |
 | `obs_mock_server.py` | 模拟对象存储：静态文件 + CORS + Range，行为接近 OBS |
@@ -13,7 +15,11 @@
 ## 单元测试
 
 ```bash
-node --test tests/lrc.test.js
+node --test tests/*.test.js
+```
+
+```bash
+python3 -m unittest tests/test_signer.py
 ```
 
 ## 用合成数据试播放器

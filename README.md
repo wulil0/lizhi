@@ -102,8 +102,10 @@ deploy/deploy.sh
 | `.taste-skill/` | 设计检查工具的截图输出；不入库 |
 | `deploy/deploy.sh` | 部署脚本：同步站点到服务器 |
 | `deploy/lizhi.wulill.bond.nginx.conf` | 服务器上的 nginx 站点配置（留档） |
-| `deploy/deploy-lz.sh` | lz 的部署脚本：构建并同步到 `/var/www/lz`，加 `--nginx` 顺带更新 nginx 配置 |
-| `deploy/lz.wulill.bond.nginx.conf` | lz 的 nginx 站点配置：`/api/` 共用签名服务，`/lrc/`、搜索索引读 lizhi 站点目录 |
+| `deploy/deploy-lz.sh` | lz 的发布脚本：构建、传到新的发布目录并原子切换 `/var/www/lz`、探测线上；`--nginx` 顺带更新 nginx 配置，`--rollback` 切回上一次发布 |
+| `deploy/lz.wulill.bond.nginx.conf` | lz 的 nginx 站点配置：`/api/` 共用签名服务，`/lrc/`、搜索索引读 lizhi 站点目录，按状态码和路径区分缓存 |
+| `deploy/signer/` | lizhi 站和 lz 站共用的签名服务（签发 OBS 临时音频地址、转发曲目清单）的源码和 systemd 单元，说明见 [deploy/signer/README.md](deploy/signer/README.md) |
+| `deploy/deploy-signer.sh` | 签名服务的发布脚本：先在 8894 端口试跑，通过才替换，失败自动换回；`--rollback` 换回上一版 |
 | `.gitignore` | 不入库的本地文件 |
 | `.claude/launch.json` | Claude Code 预览服务器配置 |
 
