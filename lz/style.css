@@ -53,7 +53,9 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: color-mix(in srgb, var(--cover, var(--bg)) calc(var(--amb-op) * (1 - var(--veil-a)) * 100%), var(--bg)); transition: background-color 1.2s ease; scroll-padding-top: 24px; }
-html.full-on { background: var(--full-c, #222); }
+/* 全屏的底色：深色主题用压暗的封面色（--full-c，app.js 的 fullTone）；浅色主题和页面同一个底色（见文件后面全屏部分的浅色规则） */
+:root { --full-bg: var(--full-c, #222); }
+html.full-on { background: var(--full-bg); }
 body { color: var(--ink); font: 15px/1.5 var(--text); -webkit-font-smoothing: antialiased; min-height: 100vh; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 a { color: inherit; text-decoration: none; }
@@ -209,15 +211,15 @@ body:not(.playing) .eq i { animation-play-state: paused; transform: scaleY(.35);
 /* 浅色下“今天这首”用更白的玻璃，封面色只留一点 */
 @media (prefers-color-scheme: light) { .today.glass { background: rgb(255 255 255 / .46); } .today .today-tint { opacity: .08; } }
 
-/* 专辑页 */
-.album-head { position: relative; display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-areas: "art text" "art btns"; grid-template-rows: 1fr auto; column-gap: 32px; row-gap: 20px; padding: 24px; border-radius: calc(var(--r) + 4px); overflow: hidden; }
+/* 专辑页：文字和按钮整块在封面高度内上下居中（文字贴下、按钮贴上，两行一起居中） */
+.album-head { position: relative; display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-areas: "art text" "art btns"; grid-template-rows: auto auto; align-content: center; column-gap: 36px; row-gap: 26px; padding: 24px; border-radius: calc(var(--r) + 4px); overflow: hidden; }
 .album-head .art { grid-area: art; align-self: end; border-radius: 16px; overflow: hidden; box-shadow: 0 16px 40px var(--shade); }
 .head-text { grid-area: text; align-self: end; }
 .album-head img { width: 260px; height: 260px; object-fit: cover; }
-.album-head .type { font-size: 13px; font-weight: 600; color: var(--ink-2); }
-.album-head h1 { font-size: clamp(32px, 3.6vw, 52px); margin: 4px 0 2px; }
-.album-head .en { font-size: 17px; color: var(--ink-2); }
-.album-head .meta { color: var(--ink-2); margin-top: 6px; font-size: 14px; }
+.album-head .type { font-size: 13px; font-weight: 600; color: var(--ink-2); letter-spacing: .02em; }
+.album-head h1 { font-size: clamp(28px, 2.9vw, 42px); line-height: 1.15; margin: 8px 0 6px; }
+.album-head .en { font-size: 16px; color: var(--ink-2); }
+.album-head .meta { color: var(--ink-2); margin-top: 12px; font-size: 14px; }
 
 /* 曲目行 */
 .rows { margin-top: 22px; }
@@ -401,16 +403,20 @@ body:not(.playing) li.gap.on .notes i { animation-play-state: paused; }
 .full .full-que .row .fl { font-size: 13px; color: var(--ink-2); }
 .full .full-que .row .ib { color: var(--ink-2); }
 .full-que .empty { color: var(--ink-2); padding: 8px; }
+/* 和全屏歌词用同一套半透明白：歌名像翻看时的歌词（.62），次要文字像没唱到的歌词（.36），指上去才变全白 */
+.full .full-que { --ink: rgb(255 255 255 / .62); --ink-2: rgb(255 255 255 / .36); --fill: rgb(255 255 255 / .08); }
+.full-que h3 { color: rgb(255 255 255 / .62); }
+.full .full-que .row:hover .tt, .full-que h3 button:hover, .full .full-que .row .ib:hover { color: #fff; }
 /* 顶部已经是正在播放的歌：列表里不再重复“正在播放”那一节，底部的“接下来：…”也不再重复 */
 .full-que h3:first-child:has(+ .rows[data-list]), .full-que h3:first-child + .rows[data-list] { display: none; }
 .full-que .rows[data-list] + h3 { margin-top: 0; }
 .full[data-mode="queue"] .full-next { visibility: hidden; }
 /* 底色和 html.full-on、theme-color 同一个颜色 --full-c（封面色按和下面模糊图同样的 saturate / brightness 算出来，app.js 的 fullTone）：
    Safari 拿它给状态栏和工具栏上色 */
-.full-bg { position: absolute; inset: -20%; z-index: -1; background: var(--full-c, #222); }
+.full-bg { position: absolute; inset: -20%; z-index: -1; background: var(--full-bg); }
 /* 触屏：屏幕上下各一层不动的渐变，把模糊封面过渡到这个底色，和状态栏、工具栏接上。
    不能把遮罩放在图片上：图片一直在缓慢放大漂移，遮罩会跟着被推出屏幕。.full-bg 上下各超出 20%，屏幕上沿在 14.3%、下沿在 85.7% */
-@media (pointer: coarse) { .full-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--full-c, #222) 14.3%, transparent 24%, transparent 76%, var(--full-c, #222) 85.7%); } }
+@media (pointer: coarse) { .full-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--full-bg) 14.3%, transparent 24%, transparent 76%, var(--full-bg) 85.7%); } }
 .full-bg img { width: 100%; height: 100%; object-fit: cover; filter: blur(80px) saturate(1.6) brightness(.55); transform: scale(1.15); animation: drift 30s ease-in-out infinite alternate; }
 .grab { position: absolute; z-index: 2; top: 10px; left: 50%; transform: translateX(-50%); width: 88px; height: 28px; display: grid; place-items: center; border-radius: 14px; }
 .grab i { width: 40px; height: 5px; border-radius: 3px; background: rgb(255 255 255 / .55); transition: background var(--t1), width var(--t1) var(--spring); }
@@ -451,6 +457,28 @@ body:not(.playing) .full-cover { transform: scale(.86); }
 .full-lyr li.d2 { opacity: .8; }
 .full-lyr li.d3 { opacity: .55; }
 .full-lyr.free li { color: rgb(255 255 255 / .62); }
+/* 浅色主题：全屏和页面同一个颜色（底色、模糊封面、薄纱三层照搬 html 和 .ambient），深色字，打开、关上全屏时不换色 */
+@media (prefers-color-scheme: light) {
+  :root { --full-bg: color-mix(in srgb, var(--cover, var(--bg)) calc(var(--amb-op) * (1 - var(--veil-a)) * 100%), var(--bg)); }
+  .full { color: #1d1d1f; --ink: #1d1d1f; --ink-2: #4c4c53; --mute: rgb(29 29 31 / .44); --fill: rgb(118 118 128 / .12); --fill-2: rgb(118 118 128 / .2); --shade: rgb(0 0 0 / .1); }
+  .full-bg img { filter: blur(90px) saturate(1.6); opacity: var(--amb-op); }
+  .full-bg::before { content: ""; position: absolute; inset: 0; z-index: 1; background: var(--bg); opacity: var(--veil-a); }   /* 模糊图在漂移（有 transform），薄纱要显式压在它上面 */
+  .full-bg::after { z-index: 2; }
+  .full .intro { color: #1d1d1f; }
+  .grab i { background: rgb(29 29 31 / .22); }
+  .grab:hover i { background: #1d1d1f; }
+  .full-cover { box-shadow: 0 24px 50px rgb(0 0 0 / .22); }
+  .full-thumb { box-shadow: 0 6px 16px rgb(0 0 0 / .16); }
+  .full .ib, .full-like.on, .full .ib.on, .full .ib[aria-pressed="true"] { color: #1d1d1f; }
+  .full .seek::-webkit-slider-runnable-track { background: linear-gradient(#1d1d1f, #1d1d1f) 0 / var(--p) 100% no-repeat, rgb(29 29 31 / .14); }
+  .full .seek::-webkit-slider-thumb { background: #1d1d1f; }
+  .full-lyr li { color: rgb(29 29 31 / .3); -webkit-text-stroke: .3px currentColor; }
+  .full-lyr li.on { color: #1d1d1f; text-shadow: none; }
+  .full-lyr.free li { color: rgb(29 29 31 / .55); }
+  .full .full-que { --ink: rgb(29 29 31 / .72); --ink-2: rgb(29 29 31 / .42); --fill: rgb(118 118 128 / .1); }
+  .full-que h3 { color: rgb(29 29 31 / .72); }
+  .full .full-que .row:hover .tt, .full-que h3 button:hover, .full .full-que .row .ib:hover { color: #1d1d1f; }
+}
 
 /* ---------- 菜单、提示、标签栏 ---------- */
 .menu { position: fixed; z-index: 30; border-radius: 16px; padding: 6px; min-width: 196px; background: var(--glass-strong); animation: pop var(--t2) var(--spring); transform-origin: top right; }

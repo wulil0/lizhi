@@ -439,7 +439,7 @@
     else if (a === "closepanel") closePanel();
     else if (a === "full") shown(full) ? closeFull() : openFull(el);
     else if (a === "mode") setMode(full.dataset.mode === "lyrics" ? "art" : "lyrics");
-    else if (a === "fullqueue") setMode(full.dataset.mode === "queue" ? "art" : "queue");   // 在全屏里换成播放列表，不退出
+    else if (a === "fullqueue") setMode(full.dataset.mode === "queue" ? queueFrom : "queue");   // 在全屏里换成播放列表，不退出；再点回到原来的页面
     else if (a === "reload") boot(true);
     else if (a === "reindex") { L.loadIndex(); renderResults(); }
   }
@@ -555,14 +555,18 @@
     if (!noFocus) (focusable(fullOpener) ? fullOpener : $(".np")).focus();
   }
   // Apple Music 式：手机歌词模式下，播放中 3 秒没碰屏幕，进度条和控制键收起、歌词占满；碰一下就回来，暂停时也回来
-  let calmTimer = 0;
+  let calmTimer = 0, queueFrom = "art";   // queueFrom：打开播放列表之前是歌词还是封面
   function wake() {
     clearTimeout(calmTimer);
     full.classList.remove("calm");
     if (shown(full) && full.dataset.mode === "lyrics" && !wideMQ.matches && L.playing) calmTimer = setTimeout(() => full.classList.add("calm"), 3000);
+    // 手机上播放列表 3 秒没操作自动收起，回到原来的页面
+    if (shown(full) && full.dataset.mode === "queue" && !wideMQ.matches) calmTimer = setTimeout(() => setMode(queueFrom), 3000);
   }
   for (const ev of ["pointerdown", "keydown", "wheel"]) full.addEventListener(ev, wake, { passive: true });
+  $(".full-que").addEventListener("scroll", wake, { passive: true });   // 手指甩一下列表还在滑：滑动中不算“没操作”
   function setMode(m) {
+    if (m === "queue" && full.dataset.mode !== "queue") queueFrom = full.dataset.mode;
     full.dataset.mode = m;
     wake();
     const b = $('[data-act="mode"]');
@@ -638,7 +642,7 @@
     const c = coverRGB || { r: 34, g: 34, b: 34 };
     const t = theme();
     // 和 style.css 里 html 的底色同一个算法：封面色按 --amb-op ×（1 − --veil-a）混进 --bg；全屏时用 --full-c（见 fullTone）
-    const v = shown(full) ? fullTone(c) : mixRGB(c, t.bg, t.op * (1 - (veil ?? t.min)));
+    const v = shown(full) && darkMQ.matches ? fullTone(c) : mixRGB(c, t.bg, t.op * (1 - (veil ?? t.min)));   // 浅色主题全屏和页面同色
     const content = `rgb(${v.map(Math.round).join(",")})`;
     $$('meta[name="theme-color"]').forEach((m) => { if (m.content !== content) m.content = content; });
   }
