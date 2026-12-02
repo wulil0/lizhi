@@ -755,12 +755,28 @@
     ["wheel", "touchmove"].forEach((ev) => list.addEventListener(ev, () => freeScroll(list, true), { passive: true }));
     list.addEventListener("keydown", (e) => { if (SCROLL_KEYS.includes(e.key) && !(e.key === " " && e.target.closest("button"))) freeScroll(list, true); });
   }
+  // 当前句停在上方约 1/4 处，要唱的在下面。换句时列表一次滚到位，再让看得见的行从原来的位置自上而下依次往上滑
+  // （用 translate，不碰当前句的 scale）。跳得太远（拖进度、换歌）或减少动态效果时直接到位
   function centerLine(instant) {
     for (const list of [$(".lyr"), $(".full-lyr")]) {
       if (list.classList.contains("free") || !list.offsetParent) continue;
       const btn = list.querySelectorAll("[data-li]")[L.line];
       const el = btn ? btn.parentElement : list.querySelector(".intro"); if (!el) continue;
-      list.scrollTo({ top: el.offsetTop - list.clientHeight * 0.36, behavior: instant || reduced.matches ? "auto" : "smooth" });
+      const from = list.scrollTop;
+      list.scrollTop = el.offsetTop - list.clientHeight * 0.22;
+      const dy = list.scrollTop - from;   // 内容往上走了 dy，每行先放回原处（下移 dy）再滑上来
+      if (instant || reduced.matches || !dy || Math.abs(dy) > list.clientHeight / 2) continue;
+      // 滚动前后看得见的行都要动：上面那行要滑出去，不能直接消失
+      const lo = list.scrollTop - Math.abs(dy), hi = list.scrollTop + list.clientHeight + Math.abs(dy);
+      const lis = [...list.children].filter((li) => li.offsetTop + li.offsetHeight > lo && li.offsetTop < hi);
+      const at = lis.indexOf(el);
+      lis.forEach((li, k) => {
+        // 上一次还没滑完：从它此刻的位置接着滑，不先跳到终点
+        const now = parseFloat((getComputedStyle(li).translate || "").split(" ")[1]) || 0;
+        li.getAnimations().forEach((a) => a.id === "lyr" && a.cancel());
+        // 当前句和上面的行一起走，下面的行一行比一行稍晚一点跟上
+        li.animate([{ translate: `0 ${dy + now}px` }, { translate: "0 0" }], { id: "lyr", duration: 520, delay: Math.min(Math.max(k - at, 0), 8) * 22, easing: SPRING, fill: "backwards" });
+      });
     }
   }
   L.on("line", () => { markLine(); centerLine(); });

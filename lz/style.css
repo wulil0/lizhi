@@ -402,7 +402,7 @@ body:not(.playing) .full-cover { transform: scale(.86); }
 .full-tools { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 10px; margin-top: 18px; }
 .full-tools .ib { width: 40px; height: 40px; font-size: 20px; color: var(--ink-2); }
 .full-next { text-align: center; font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.full-lyr { list-style: none; height: 86vh; overflow-y: auto; padding: 36vh 0; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); position: relative; animation: fade .4s ease; }
+.full-lyr { list-style: none; height: 86vh; overflow-y: auto; padding: 19vh 0 66vh; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 12%, #000 78%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 78%, transparent); position: relative; animation: fade .4s ease; }
 .full-lyr li { font-size: clamp(26px, 2.7vw, 40px); line-height: 1.3; margin: 0 -14px; }
 .full-lyr li > button { padding: 12px 14px; }
 
@@ -488,7 +488,7 @@ body:not(.playing) .full-cover { transform: scale(.86); }
   .full-ctl .ib.sm { width: 44px; height: 44px; }
   .full-tools { order: 5; margin-top: 10px; grid-template-columns: 44px minmax(0, 1fr) 44px; }
   .full-tools .ib { width: 44px; height: 44px; }
-  .full-lyr { order: 2; flex: 1; height: auto; min-height: 0; padding: 18vh 0 24vh; margin: 8px -4px 0; }
+  .full-lyr { order: 2; flex: 1; height: auto; min-height: 0; padding: 14vh 0 60vh; margin: 8px -4px 0; }
   .full-lyr li { font-size: 26px; margin: 0; }
   .full-lyr li > button { padding: 10px 4px; }
   .full[data-mode="lyrics"] .full-art { display: none; }
@@ -522,7 +522,7 @@ body:not(.playing) .full-cover { transform: scale(.86); }
   .full[data-mode="lyrics"] .full-info, .full[data-mode="lyrics"] .full-prog, .full[data-mode="lyrics"] .full-ctl, .full[data-mode="lyrics"] .full-tools { grid-column: 1; }
   .full[data-mode="lyrics"] .full-info { grid-template-columns: 52px minmax(0, 1fr) auto; }
   .full[data-mode="lyrics"] .full-thumb { display: block; width: 52px; height: 52px; }
-  .full-lyr { height: calc(100vh - 30px); flex: none; padding: 30vh 0 45vh; margin: 0; }
+  .full-lyr { height: calc(100vh - 30px); flex: none; padding: 22vh 0 75vh; margin: 0; }
   .full-lyr li { font-size: 22px; }
   .full .back-now { bottom: 14px; right: 24px; }
 }
