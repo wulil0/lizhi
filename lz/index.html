@@ -87,7 +87,7 @@
 <!-- 手机上播放条和标签栏平时收在这个按钮里：显示当前封面，外圈是播放进度；点开展开，点别处、换页、滚动时收回 -->
 <button class="dock glass" aria-label="播放器与导航" aria-expanded="false"><img alt=""><span class="dock-mark">李</span></button>
 
-<!-- 全屏正在播放。data-mode：art（封面模式）/ lyrics（歌词模式）。
+<!-- 全屏正在播放。data-mode：art（封面模式）/ lyrics（歌词模式）/ queue（播放列表）。
      手机：两种模式切换；桌面：左栏封面与控制，右栏歌词，歌词模式关掉时左栏居中；矮的横屏：封面在左、控制在右 -->
 <section class="full" hidden aria-label="正在播放" role="dialog" aria-modal="true" data-mode="art">
   <div class="full-bg" aria-hidden="true"><img alt=""></div>
@@ -110,10 +110,11 @@
     <div class="full-tools">
       <button class="ib sm" data-act="mode" aria-label="歌词" aria-pressed="false" title="歌词"></button>
       <span class="full-next"></span>
-      <button class="ib sm" data-act="fullqueue" aria-label="接下来" title="接下来"></button>
+      <button class="ib sm" data-act="fullqueue" aria-label="播放列表" aria-pressed="false" title="播放列表"></button>
     </div>
   </div>
   <ol class="full-lyr" aria-label="歌词"></ol>
+  <div class="que full-que" aria-label="播放列表"></div>
 </section>
 
 <div class="menu glass" hidden role="menu"></div>

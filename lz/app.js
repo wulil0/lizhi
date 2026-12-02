@@ -18,7 +18,7 @@
   // ---------- 图标 ----------
   $$("[data-icon]").forEach((e) => (e.innerHTML = e.dataset.icon === "heart" ? I.heart(true) : I[e.dataset.icon]));
   const ACT_ICON = { shuffle: I.shuffle, prev: I.prev, next: I.next, toggle: I.play, repeat: I.repeat, lyrics: I.lyrics, queue: I.queue, mute: I.volume, like: I.heart(false), mode: I.lyrics, fullqueue: I.queue, closepanel: I.close };
-  $$("[data-act]").forEach((b) => { if (ACT_ICON[b.dataset.act]) b.innerHTML = ACT_ICON[b.dataset.act]; });
+  $$("button[data-act]").forEach((b) => { if (ACT_ICON[b.dataset.act]) b.innerHTML = ACT_ICON[b.dataset.act]; });   // 只填按钮：遮罩也带 data-act
 
   // ---------- 神奇移动（FLIP） ----------
   // 侧栏、面板让位时内容区的边距一次到位（只重排一次），再让看得见的块从旧位置平移、缩放回新位置；
@@ -427,7 +427,7 @@
     else if (a === "closepanel") closePanel();
     else if (a === "full") shown(full) ? closeFull() : openFull(el);
     else if (a === "mode") setMode(full.dataset.mode === "lyrics" ? "art" : "lyrics");
-    else if (a === "fullqueue") { const opener = fullOpener; closeFull({ keepHistory: true, noFocus: true }); openPanel("queue", opener); }
+    else if (a === "fullqueue") setMode(full.dataset.mode === "queue" ? "art" : "queue");   // 在全屏里换成播放列表，不退出
     else if (a === "reload") boot();
     else if (a === "reindex") { L.loadIndex(); renderResults(); }
   }
@@ -478,7 +478,7 @@
     panel.dataset.tab = tab;
     $$(".seg button").forEach((b) => { const on = b.dataset.tab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
     $(".lyr").hidden = tab !== "lyrics";
-    $(".que").hidden = tab !== "queue";
+    $(".panel .que").hidden = tab !== "queue";
     if (focus) $(`[data-tab="${tab}"]`, panel).focus();
     if (tab === "lyrics") { markLine(); centerLine(true); }
     syncPanelBtns();
@@ -554,6 +554,10 @@
     const b = $('[data-act="mode"]');
     b.setAttribute("aria-pressed", m === "lyrics");
     b.setAttribute("aria-label", m === "lyrics" ? "收起歌词" : "歌词");
+    const q = $('[data-act="fullqueue"]');
+    q.setAttribute("aria-pressed", m === "queue");
+    q.setAttribute("aria-label", m === "queue" ? "收起播放列表" : "播放列表");
+    if (m === "queue") $(".full-que").scrollTop = 0;
     if (m === "lyrics") { markLine(); requestAnimationFrame(() => centerLine(true)); }
   }
   function fullNext() { const n = L.upNext()[0]; $(".full-next").textContent = n ? `接下来：${n.title}` : "没有下一首"; }
@@ -854,10 +858,11 @@
   function renderQueue() {
     fullNext();
     const cur = L.current(), up = L.upNext();
-    $(".que").innerHTML = `${cur ? `<h3>正在播放</h3><div class="rows" data-list="${cur.key}" style="margin:0">${row(cur, 0, { cover: true })}</div>` : ""}
+    const html = `${cur ? `<h3>正在播放</h3><div class="rows" data-list="${cur.key}" style="margin:0">${row(cur, 0, { cover: true })}</div>` : ""}
       <h3 style="margin-top:18px">接下来 · ${up.length} 首${up.length ? `<button data-qclear>清空</button>` : ""}</h3>
       ${up.length ? up.map((t, i) => `<div class="row"><img class="cv" src="${L.album(t.albumId).cover}" alt="" loading="lazy"><button class="row-main" data-qi="${i}" aria-label="跳到：${esc(t.title)}"><span class="tt">${esc(t.title)}</span><span class="fl">《${esc(L.album(t.albumId).title)}》</span></button><button class="ib" data-qx="${i}" aria-label="从队列移除：${esc(t.title)}">${I.close}</button></div>`).join("")
         : `<p class="empty">队列为空</p>`}`;
+    $$(".que").forEach((el) => { el.innerHTML = html; });   // 面板和全屏各一份
   }
 
   // ---------- 全屏下拉关闭 ----------

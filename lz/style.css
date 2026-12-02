@@ -382,7 +382,27 @@ body:not(.playing) li.gap.on .notes i { animation-play-state: paused; }
 .full { position: fixed; inset: 0; z-index: 20; color: #fff; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; column-gap: 5vw; padding: 7vh 6vw; overflow: hidden; animation: fade var(--t2) ease;
   --ink: #fff; --ink-2: rgb(255 255 255 / .78); --mute: rgb(255 255 255 / .5); --fill: rgb(255 255 255 / .14); --fill-2: rgb(255 255 255 / .26); --shade: rgb(0 0 0 / .28); }
 .full[data-mode="art"] { grid-template-columns: minmax(0, 1fr); }
-.full[data-mode="art"] .full-lyr { display: none; }
+.full[data-mode="art"] .full-lyr, .full[data-mode="queue"] .full-lyr { display: none; }
+/* 全屏里的播放列表：桌面占右栏（和歌词同一个位置），手机替换歌词那一块 */
+.full-que { display: none; }
+.full[data-mode="queue"] .full-que { display: block; height: 86vh; padding: 12vh 4px 24vh; animation: fade var(--t2) ease;
+  mask-image: linear-gradient(transparent, #000 8%, #000 88%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 8%, #000 88%, transparent); }
+.full-que h3 { font: 700 17px/1.3 var(--display); color: var(--ink); margin: 0 0 8px; padding: 0 8px; }
+.full-que h3 + .rows, .full-que h3 ~ .row { margin-bottom: 2px; }
+.full-que h3:not(:first-child) { margin-top: 26px; }
+.full-que h3 button { font: 600 15px/1 var(--text); color: var(--ink-2); padding: 6px 0 6px 12px; }
+.full .full-que .row { padding: 6px 8px; border-radius: 12px; gap: 12px; box-shadow: none; grid-template-columns: 48px minmax(0, 1fr) 40px; }   /* 行距够了，不要分隔线 */
+.full .full-que .row[data-key] { grid-template-columns: 48px minmax(0, 1fr) 40px 40px; }
+.full .full-que .row:hover { background: var(--fill); }
+.full .full-que .row .cv, .full-que .row img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; }
+.full .full-que .row .tt { font-size: 16px; font-weight: 600; color: var(--ink); }
+.full .full-que .row .fl { font-size: 13px; color: var(--ink-2); }
+.full .full-que .row .ib { color: var(--ink-2); }
+.full-que .empty { color: var(--ink-2); padding: 8px; }
+/* 顶部已经是正在播放的歌：列表里不再重复“正在播放”那一节，底部的“接下来：…”也不再重复 */
+.full-que h3:first-child:has(+ .rows[data-list]), .full-que h3:first-child + .rows[data-list] { display: none; }
+.full-que .rows[data-list] + h3 { margin-top: 0; }
+.full[data-mode="queue"] .full-next { visibility: hidden; }
 /* 底色和 html.full-on、theme-color 同一个颜色 --full-c（封面色按和下面模糊图同样的 saturate / brightness 算出来，app.js 的 fullTone）：
    Safari 拿它给状态栏和工具栏上色 */
 .full-bg { position: absolute; inset: -20%; z-index: -1; background: var(--full-c, #222); }
@@ -541,11 +561,12 @@ body:not(.playing) .full-cover { transform: scale(.86); }
   .full-lyr::after { height: 60vh; }
   .full-lyr li { font-size: 30px; line-height: 1.25; margin: 0; }
   .full-lyr li > button { padding: 12px 4px; }
-  .full[data-mode="lyrics"] .full-art { display: none; }
-  .full[data-mode="lyrics"] .full-info { order: 1; grid-template-columns: 56px minmax(0, 1fr) auto; margin-top: 4px; animation: fade var(--t2) ease; }
-  .full[data-mode="lyrics"] .full-thumb { display: block; }
-  .full[data-mode="lyrics"] .full-title { font-size: 18px; }
-  .full[data-mode="lyrics"] .full-sub { font-size: 14px; }
+  .full:is([data-mode="lyrics"], [data-mode="queue"]) .full-art { display: none; }
+  .full:is([data-mode="lyrics"], [data-mode="queue"]) .full-info { order: 1; grid-template-columns: 56px minmax(0, 1fr) auto; margin-top: 4px; animation: fade var(--t2) ease; }
+  .full[data-mode="queue"] .full-que { order: 2; flex: 1; height: auto; min-height: 0; margin: 10px -8px 0; padding: 14px 0 32px; }
+  .full:is([data-mode="lyrics"], [data-mode="queue"]) .full-thumb { display: block; }
+  .full:is([data-mode="lyrics"], [data-mode="queue"]) .full-title { font-size: 18px; }
+  .full:is([data-mode="lyrics"], [data-mode="queue"]) .full-sub { font-size: 14px; }
   .year { grid-template-columns: 64px 1fr; }
   .year .covers { grid-column: 2; }
   h2 { margin-top: 36px; }
@@ -554,7 +575,7 @@ body:not(.playing) .full-cover { transform: scale(.86); }
 @media (orientation: landscape) and (max-height: 600px) {
   .full, .full[data-mode="art"] { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; column-gap: 4vw;
     padding: 18px max(24px, env(safe-area-inset-right, 0px)) calc(12px + var(--safe-b)) max(24px, env(safe-area-inset-left, 0px)); }
-  .full[data-mode="lyrics"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .full:is([data-mode="lyrics"], [data-mode="queue"]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .grab { top: 2px; height: 22px; }
   .full-main { display: grid; width: 100%; max-width: 920px; justify-self: center; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto auto 1fr; column-gap: 32px; align-items: center; }
   .full-art { grid-column: 1; grid-row: 1 / -1; flex: none; width: min(calc(100vh - 40px), 44vw); height: min(calc(100vh - 40px), 44vw); aspect-ratio: 1; padding: 0; }
@@ -567,12 +588,13 @@ body:not(.playing) .full-cover { transform: scale(.86); }
   .full-ctl .ib.big { width: 60px; height: 60px; font-size: 38px; }
   .full-ctl .ib.sm { width: 44px; height: 44px; font-size: 20px; }
   .full-title { font-size: 20px; }
-  .full[data-mode="lyrics"] .full-art { display: none; }
-  .full[data-mode="lyrics"] .full-main { grid-template-columns: minmax(0, 1fr); }
-  .full[data-mode="lyrics"] .full-info, .full[data-mode="lyrics"] .full-prog, .full[data-mode="lyrics"] .full-ctl, .full[data-mode="lyrics"] .full-tools { grid-column: 1; }
-  .full[data-mode="lyrics"] .full-info { grid-template-columns: 52px minmax(0, 1fr) auto; }
-  .full[data-mode="lyrics"] .full-thumb { display: block; width: 52px; height: 52px; }
+  .full:is([data-mode="lyrics"], [data-mode="queue"]) .full-art { display: none; }
+  .full:is([data-mode="lyrics"], [data-mode="queue"]) .full-main { grid-template-columns: minmax(0, 1fr); }
+  .full:is([data-mode="lyrics"], [data-mode="queue"]) :is(.full-info, .full-prog, .full-ctl, .full-tools) { grid-column: 1; }
+  .full:is([data-mode="lyrics"], [data-mode="queue"]) .full-info { grid-template-columns: 52px minmax(0, 1fr) auto; }
+  .full:is([data-mode="lyrics"], [data-mode="queue"]) .full-thumb { display: block; width: 52px; height: 52px; }
   .full-lyr { height: calc(100vh - 30px); flex: none; padding: 22vh 0 75vh; margin: 0; }
   .full-lyr::before, .full-lyr::after { display: none; }   /* 这里是固定高度，用 padding 留白 */
+  .full[data-mode="queue"] .full-que { height: calc(100vh - 30px); padding: 10vh 0 20vh; }
   .full-lyr li { font-size: 22px; }
 }
