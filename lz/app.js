@@ -71,6 +71,35 @@
     [...view.children].slice(0, 8).forEach((el, i) => el.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: i * 35, easing: SPRING, fill: "backwards" }));
   }
 
+  // ---------- 手机：播放条和标签栏收在右下角按钮里 ----------
+  const dock = $(".dock");
+  function setDock(on, { focus } = {}) {
+    if (body.classList.contains("dock-open") === on) return;
+    body.classList.toggle("dock-open", on);
+    dock.setAttribute("aria-expanded", on);
+    clearTimeout(dockTimer); if (on) dockIdle();
+    if (focus) requestAnimationFrame(() => (on ? $(".np") : dock).focus({ preventScroll: true }));   // 等可见性生效再移焦点
+  }
+  // 长按约半秒直接进入全屏歌词（不弹系统的图片菜单）；长按后松手不再当成点击去展开
+  let pressTimer = 0, longPressed = false;
+  dock.addEventListener("pointerdown", () => {
+    longPressed = false; clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => { longPressed = true; navigator.vibrate?.(10); openFull(dock); if (shown(full)) setMode("lyrics"); }, 500);
+  });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) dock.addEventListener(ev, () => clearTimeout(pressTimer));
+  dock.addEventListener("contextmenu", (e) => e.preventDefault());
+  dock.addEventListener("click", () => { if (longPressed) { longPressed = false; return; } setDock(true, { focus: true }); });
+  // 展开后 3 秒没有操作就自动收回；在播放条、标签栏上点按、按键都重新计时
+  let dockTimer = 0;
+  function dockIdle() { clearTimeout(dockTimer); dockTimer = setTimeout(() => setDock(false), 3000); }
+  for (const el of [$(".player"), $(".tabbar")]) for (const ev of ["pointerdown", "keydown", "input"]) el.addEventListener(ev, () => { if (body.classList.contains("dock-open")) dockIdle(); }, { passive: true });
+  // 点播放条、标签栏以外的地方（菜单、全屏除外）收回
+  document.addEventListener("pointerdown", (e) => {
+    if (body.classList.contains("dock-open") && !e.target.closest(".player, .tabbar, .dock, .menu, .full, .panel, .scrim")) setDock(false);
+  });
+  addEventListener("scroll", () => { if (!wideMQ.matches) setDock(false); }, { passive: true });
+  wideMQ.addEventListener("change", () => setDock(false));
+
   // ---------- 侧栏收起成顶栏 ----------
   // 顺序：里面的内容淡出 → 外框变形（位置、尺寸、圆角，0.56 秒）→ 快到终点时内容按新布局淡入。
   // 目标状态记在 want 里，连续点击、按 \ 时取消上一轮定时器，按最新的目标走
@@ -118,7 +147,7 @@
   }
   const rows = (list, opts) => `<div class="rows" data-list="${list.map((t) => t.key).join(",")}">${list.map((t, i) => row(t, i, opts)).join("")}</div>`;
   const hl = (s, q) => esc(s).replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), (m) => `<mark>${m}</mark>`);
-  const notReady = () => L.ready ? "" : loadFailed ? `<p class="lede">曲目清单没有取到，暂时放不了。<button class="link" data-act="reload">重试</button></p>` : ph(6);
+  const notReady = () => L.ready ? "" : loadFailed ? `<p class="lede">曲目加载失败 <button class="link" data-act="reload">重试</button></p>` : ph(6);
   // 同名歌在几张唱片里都有时，优先录音室版
   function bestTrack(title) {
     const all = L.allTracks().filter((t) => t.title === title);
@@ -144,9 +173,9 @@
             <div class="today-text">
               <h2 id="todayH">今天这首 · ${esc(pick.title)}</h2>
               <q id="todayQ" data-key="${pick.key}">${esc(L.firstLine(pick.key) || pick.title)}</q>
-              <p>《${esc(pa.title)}》，${pa.year}。每天换一首。</p>
+              <p>《${esc(pa.title)}》· ${pa.year}</p>
             </div>
-            <div class="btns"><button class="btn" data-play-key="${pick.key}">${I.play}播放这首</button><button class="btn alt" data-next-key="${pick.key}">${I.queue}下一首放</button></div>
+            <div class="btns"><button class="btn" data-play-key="${pick.key}">${I.play}播放这首</button><button class="btn alt" data-next-key="${pick.key}">${I.queue}下一首播放</button></div>
           </section>`;
         }
       } else if (loadFailed) today = "";
@@ -157,7 +186,7 @@
         ${TYPES.map((ty) => { const as = data.albums.filter((a) => a.type === ty); return as.length ? `<h2>${ty} · ${as.length} 张</h2><div class="sheet">${as.map(frame).join("")}</div>` : ""; }).join("")}`;
     },
     albums() {
-      return `<h1>全部唱片</h1><p class="lede">按发行年份排列，${data.albums.length} 张。</p>
+      return `<h1>全部唱片</h1><p class="lede">${data.albums.length} 张，按年份排列</p>
         <div class="sheet" style="margin-top:28px">${[...data.albums].sort((a, b) => a.year - b.year).map(frame).join("")}</div>`;
     },
     album(id) {
@@ -177,19 +206,19 @@
           </div>
           ${a.tracks.length ? `<div class="btns"><button class="btn" data-play-album="${a.id}">${I.play}播放</button><button class="btn alt" data-shuffle-album="${a.id}">${I.shuffle}随机播放</button></div>` : ""}
         </header>
-        ${!L.ready ? notReady() : a.tracks.length ? rows(a.tracks) : `<p class="lede">这张还没有音源。</p>`}
+        ${!L.ready ? notReady() : a.tracks.length ? rows(a.tracks) : `<p class="lede">暂无音源</p>`}
         <h2>${sameYear.length ? `同在 ${a.year} 年` : `其他${esc(a.type)}`}</h2><div class="sheet">${more.map(frame).join("")}</div>`;
     },
     liked() {
       if (!L.ready) return `<h1>喜欢的歌</h1>${notReady()}`;
       const list = L.likedKeys().map(L.track).filter(Boolean);
-      return `<h1>喜欢的歌</h1><p class="lede">${list.length ? `${list.length} 首。` : "还没有。点曲目右边的心，或者全屏播放时点封面旁边的心。"}</p>
+      return `<h1>喜欢的歌</h1><p class="lede">${list.length ? `${list.length} 首` : "还没有喜欢的歌"}</p>
         ${list.length ? `<div class="btns"><button class="btn" data-play-liked>${I.play}播放全部</button><button class="btn alt" data-shuffle-liked>${I.shuffle}随机播放</button></div>${rows(list, { cover: true })}` : ""}`;
     },
     recent() {
       if (!L.ready) return `<h1>最近播放</h1>${notReady()}`;
       const list = L.recent().map(L.track).filter(Boolean);
-      return `<h1>最近播放</h1><p class="lede">${list.length ? `最近 ${list.length} 首，新的在上面。` : "还没听过任何一首。放过的歌会出现在这里。"}</p>${list.length ? rows(list, { cover: true }) : ""}`;
+      return `<h1>最近播放</h1><p class="lede">${list.length ? `${list.length} 首` : "还没有播放记录"}</p>${list.length ? rows(list, { cover: true }) : ""}`;
     },
     // 手机上的“我的”：喜欢、最近播放和两个档案页的入口（桌面侧栏里本来就有）
     library() {
@@ -206,11 +235,11 @@
           ${item("#timeline", I.clock, "年表", "1978 年至今")}
           ${item("#albums", I.grid, "全部唱片", `${data.albums.length} 张，按年份`)}
         </div>
-        <p class="lede" style="margin-top:28px">非官方乐迷档案站。<a class="link" href="https://lizhi.wulill.bond/">经典版 lizhi.wulill.bond</a></p>`;
+        <p class="lede" style="margin-top:28px">非官方乐迷站 · <a class="link" href="https://lizhi.wulill.bond/">经典版 lizhi.wulill.bond</a></p>`;
     },
     // 歌里的地方：“歌名 ·《唱片》”按标注的那张唱片找歌；只写了歌名的优先录音室版
     places() {
-      return `<h1>歌里的地方</h1><p class="lede">以南京为原点。歌名可以直接点开播放。</p>
+      return `<h1>歌里的地方</h1><p class="lede">以南京为原点</p>
         <div class="places">${data.places.map((p) => `<section class="place glass"><h3>${esc(p.city)}</h3>${p.text ? `<p>${esc(p.text)}</p>` : ""}
           ${p.items.map((it) => {
             const m = it.match(/^(.+?) ·《(.+)》$/);
@@ -219,14 +248,14 @@
             const t = (inAlbum && inAlbum.tracks.find((x) => x.title === name)) || bestTrack(name);
             const al = !m && data.albums.find((a) => a.title === name);
             if (t) {
-              const other = inAlbum && t.albumId !== inAlbum.id ? `（这里放的是《${esc(L.album(t.albumId).title)}》里的版本）` : "";
+              const other = inAlbum && t.albumId !== inAlbum.id ? ` · 《${esc(L.album(t.albumId).title)}》版` : "";
               return `<button class="it" data-play-key="${t.key}">${I.play}<span>${esc(it)}${other}</span></button>`;
             }
             return al ? `<a class="it" href="#album/${al.id}">${esc(it)}</a>` : `<span class="it">${esc(it)}</span>`;
           }).join("")}</section>`).join("")}</div>`;
     },
     timeline() {
-      return `<h1>年表</h1><p class="lede">1978 年至今，当年发行的唱片排在右边。</p>
+      return `<h1>年表</h1><p class="lede">1978 年至今</p>
         <div class="years glass">${data.timeline.map((y) => { const as = data.albums.filter((a) => String(a.year) === String(y.year));
           return `<div class="year"><b>${esc(y.year)}</b><span>${esc(y.text)}</span><span class="covers">${as.map((a) => `<a href="#album/${a.id}" title="《${esc(a.title)}》"><img src="${a.cover}" alt="《${esc(a.title)}》" loading="lazy" width="56" height="56"></a>`).join("")}</span></div>`; }).join("")}</div>`;
     },
@@ -250,6 +279,7 @@
     const { name, arg } = parseHash();
     const next = pages[name] ? name : "home";
     hideMenu(false);
+    setDock(false);
     if (drawerMQ.matches) closePanel({ quiet: true });   // 抽屉模式下换页就收起
     if (next === "search" && page === "search") { pageArg = arg; return syncSearch(); }
     page = next; pageArg = arg;
@@ -296,23 +326,23 @@
     const sr = $("#sr"); if (!sr) return;
     const { q, bad } = curQ();
     document.title = q ? `“${q}” · 搜索 · 李志 · 唱片柜` : "搜索 · 李志 · 唱片柜";
-    if (bad) { sr.innerHTML = `<p class="lede">这个搜索链接坏了，没法读出要搜什么。<a class="link" href="#search">重新搜索</a></p>`; return; }
-    if (!q) { sr.innerHTML = `<p class="lede">输入专辑名、歌名，或者记得的一句歌词。点歌词结果，就从那一句开始放。</p>`; return; }
-    if (!L.ready) { sr.innerHTML = loadFailed ? notReady() : `<p class="lede">正在打开唱片柜……</p>`; return; }
+    if (bad) { sr.innerHTML = `<p class="lede">搜索链接无效 <a class="link" href="#search">重新搜索</a></p>`; return; }
+    if (!q) { sr.innerHTML = `<p class="lede">搜索专辑、歌名或歌词</p>`; return; }
+    if (!L.ready) { sr.innerHTML = loadFailed ? notReady() : `<p class="lede">加载中…</p>`; return; }
     const r = L.search(q);
     const idx = r.indexState;
     const count = (n, total) => (total > n ? `前 ${n} 条 / 共 ${total} 条` : `${total}`);
     let lines = "";
     if (r.lines.length) {
-      lines = `<h2>歌词里有这句 · ${count(r.lines.length, r.linesTotal)}</h2><div class="lines">${r.lines.map((h) => {
+      lines = `<h2>歌词 · ${count(r.lines.length, r.linesTotal)}</h2><div class="lines">${r.lines.map((h) => {
         const t = L.track(h.key);
         const vers = h.versions.length > 1 ? `<span class="vers">其他版本：${h.versions.slice(1).map((k) => `<button class="link" data-line-key="${k}" data-line="${esc(h.line)}">《${esc(L.album(L.track(k).albumId).title)}》</button>`).join("")}</span>` : "";
         return `<div class="line-hit glass hit"><button class="hit-main" data-line-key="${h.key}" data-line="${esc(h.line)}"><q>${hl(h.line, q)}</q><span>${esc(t.title)} ·《${esc(L.album(t.albumId).title)}》</span></button>${vers}</div>`;
       }).join("")}</div>`;
-    } else if (idx === "loading" || idx === "idle") lines = `<p class="lede note">歌词索引还在加载，到了会自动补上歌词结果。</p>`;
-    else if (idx === "failed") lines = `<p class="lede note">歌词搜索暂时用不了（索引没取到），歌名和唱片照常能搜。<button class="link" data-act="reindex">重试</button></p>`;
+    } else if (idx === "loading" || idx === "idle") lines = `<p class="lede note">歌词结果加载中…</p>`;
+    else if (idx === "failed") lines = `<p class="lede note">歌词搜索暂不可用 <button class="link" data-act="reindex">重试</button></p>`;
     const none = !r.albums.length && !r.tracks.length && !r.lines.length && idx === "ready";
-    sr.innerHTML = `${none ? `<p class="lede">没有找到“${esc(q)}”。换个说法，或者少打几个字试试。</p>` : ""}
+    sr.innerHTML = `${none ? `<p class="lede">没有找到“${esc(q)}”</p>` : ""}
       ${lines}
       ${r.tracks.length ? `<h2>歌曲 · ${count(r.tracks.length, r.tracksTotal)}</h2>${rows(r.tracks, { cover: true })}` : ""}
       ${r.albums.length ? `<h2>唱片 · ${r.albums.length}</h2><div class="sheet">${r.albums.map(frame).join("")}</div>` : ""}`;
@@ -371,13 +401,14 @@
   });
   function queued(res, key, how) {
     const t = L.track(key); if (!t) return;
-    toast(res === "ready" ? `《${t.title}》已放进播放器，按播放开始` : how === "next" ? `下一首放《${t.title}》` : `已加到队列末尾：${t.title}`);
+    toast(res === "ready" ? `已放入播放器：《${t.title}》` : how === "next" ? `下一首播放：《${t.title}》` : `已添加到队列：《${t.title}》`);
   }
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (shown(menu)) return hideMenu(true);
       if (shown(full)) return closeFull();
       if (shown(panel) && drawerMQ.matches) return closePanel();
+      if (body.classList.contains("dock-open")) return setDock(false, { focus: true });
     }
     const typing = e.target.closest("input, textarea, [contenteditable]");
     if (e.key === "\\" && !typing && wideMQ.matches) tog.click();
@@ -388,16 +419,15 @@
     if (a === "toggle") L.toggle();
     else if (a === "prev") L.prev();
     else if (a === "next") L.next();
-    else if (a === "shuffle") { L.toggleShuffle(); toast(L.shuffle ? "随机播放已打开" : "随机播放已关闭，剩下的歌回到原来的顺序"); }
+    else if (a === "shuffle") { L.toggleShuffle(); toast(L.shuffle ? "随机播放：开" : "随机播放：关"); }
     else if (a === "repeat") { L.cycleRepeat(); toast({ off: "不循环", all: "列表循环", one: "单曲循环" }[L.repeat]); }
     else if (a === "mute") { if (L.volume > 0) { lastVol = L.volume; L.setVolume(0); } else L.setVolume(lastVol || 0.8); }
-    else if (a === "like") { const c = L.current(); if (c) { L.toggleLike(c.key); toast(L.liked(c.key) ? "已加到喜欢的歌" : "已从喜欢的歌移除"); } }
+    else if (a === "like") { const c = L.current(); if (c) { L.toggleLike(c.key); toast(L.liked(c.key) ? "已喜欢" : "已取消喜欢"); } }
     else if (a === "lyrics" || a === "queue") { shown(panel) && panel.dataset.tab === a ? closePanel() : openPanel(a, el); }
     else if (a === "closepanel") closePanel();
     else if (a === "full") shown(full) ? closeFull() : openFull(el);
     else if (a === "mode") setMode(full.dataset.mode === "lyrics" ? "art" : "lyrics");
     else if (a === "fullqueue") { const opener = fullOpener; closeFull({ keepHistory: true, noFocus: true }); openPanel("queue", opener); }
-    else if (a === "backnow") { const list = el.closest(".panel, .full").querySelector(".lyr, .full-lyr"); freeScroll(list, false); centerLine(); }
     else if (a === "reload") boot();
     else if (a === "reindex") { L.loadIndex(); renderResults(); }
   }
@@ -451,7 +481,6 @@
     $(".que").hidden = tab !== "queue";
     if (focus) $(`[data-tab="${tab}"]`, panel).focus();
     if (tab === "lyrics") { markLine(); centerLine(true); }
-    syncBackNow();
     syncPanelBtns();
   }
   // 标签：左右键切换（WAI-ARIA 标签组件的做法）
@@ -501,6 +530,7 @@
     clearTimeout(swipeTimer);
     const swiped = full.style.transform.includes("100%");   // 已经整片滑下去了，直接隐藏
     if (!shown(full)) { full.style.transform = full.style.transition = ""; return; }
+    clearTimeout(calmTimer); full.classList.remove("calm");
     if (swiped) full.hidden = true; else { flyCover(false); conceal(full, OUT.fade, 260); }
     full.style.transform = full.style.transition = "";
     setInert(false);
@@ -510,15 +540,23 @@
     if (!fromPop && !keepHistory && history.state?.lz === "full") dropModal();
     if (!noFocus) (focusable(fullOpener) ? fullOpener : $(".np")).focus();
   }
+  // Apple Music 式：手机歌词模式下，播放中 3 秒没碰屏幕，进度条和控制键收起、歌词占满；碰一下就回来，暂停时也回来
+  let calmTimer = 0;
+  function wake() {
+    clearTimeout(calmTimer);
+    full.classList.remove("calm");
+    if (shown(full) && full.dataset.mode === "lyrics" && !wideMQ.matches && L.playing) calmTimer = setTimeout(() => full.classList.add("calm"), 3000);
+  }
+  for (const ev of ["pointerdown", "keydown", "wheel"]) full.addEventListener(ev, wake, { passive: true });
   function setMode(m) {
     full.dataset.mode = m;
+    wake();
     const b = $('[data-act="mode"]');
     b.setAttribute("aria-pressed", m === "lyrics");
     b.setAttribute("aria-label", m === "lyrics" ? "收起歌词" : "歌词");
     if (m === "lyrics") { markLine(); requestAnimationFrame(() => centerLine(true)); }
-    syncBackNow();
   }
-  function fullNext() { const n = L.upNext()[0]; $(".full-next").textContent = n ? `接下来：${n.title}` : "放完这首就停"; }
+  function fullNext() { const n = L.upNext()[0]; $(".full-next").textContent = n ? `接下来：${n.title}` : "没有下一首"; }
 
   // ---------- 更多菜单 ----------
   const menu = $(".menu");
@@ -581,10 +619,19 @@
   function themeColor() {
     const c = coverRGB || { r: 34, g: 34, b: 34 };
     const t = theme();
-    // 和 style.css 里 html 的底色同一个算法：封面色按 --amb-op ×（1 − --veil-a）混进 --bg；全屏时封面色压暗一半
-    const v = shown(full) ? [c.r, c.g, c.b].map((x) => x * 0.5) : mixRGB(c, t.bg, t.op * (1 - (veil ?? t.min)));
+    // 和 style.css 里 html 的底色同一个算法：封面色按 --amb-op ×（1 − --veil-a）混进 --bg；全屏时用 --full-c（见 fullTone）
+    const v = shown(full) ? fullTone(c) : mixRGB(c, t.bg, t.op * (1 - (veil ?? t.min)));
     const content = `rgb(${v.map(Math.round).join(",")})`;
     $$('meta[name="theme-color"]').forEach((m) => { if (m.content !== content) m.content = content; });
+  }
+  // 全屏背景是模糊封面加 saturate(1.6) brightness(.55)：底色、状态栏、工具栏用同一组滤镜算出来的颜色，上下才和中间接得上
+  function fullTone({ r, g, b }) {
+    const s = 1.6, k = 0.55, cl = (x) => Math.max(0, Math.min(255, x * k));
+    return [
+      cl((0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b),
+      cl((0.213 - 0.213 * s) * r + (0.715 + 0.285 * s) * g + (0.072 - 0.072 * s) * b),
+      cl((0.213 - 0.213 * s) * r + (0.715 - 0.715 * s) * g + (0.072 + 0.928 * s) * b),
+    ];
   }
   // 只在值真的变了时才写根元素的变量：同一张唱片里切歌不触发整页样式重算（玻璃层会跟着重绘、看着像在抖）
   function applyCover() {
@@ -592,6 +639,8 @@
     const root = document.documentElement.style, cov = L.rgb(coverRGB), v = String(veilFor(coverRGB));
     if (root.getPropertyValue("--cover") !== cov) root.setProperty("--cover", cov);
     if (root.getPropertyValue("--veil-a") !== v) root.setProperty("--veil-a", v);
+    const fc = `rgb(${fullTone(coverRGB).map(Math.round).join(" ")})`;
+    if (root.getPropertyValue("--full-c") !== fc) root.setProperty("--full-c", fc);
     veil = +v;
     themeColor();
   }
@@ -619,6 +668,8 @@
   L.on("track", (t) => {
     const a = L.album(t.albumId);
     setSrc($(".np-cover img"), a.cover);
+    setSrc($(".dock img"), a.cover);
+    dock.setAttribute("aria-label", `播放器与导航：${t.title}`);
     $(".np-title").textContent = t.title;
     $(".np-sub").textContent = `李志 —《${a.title}》`;
     $(".np").setAttribute("aria-label", `打开正在播放：${t.title}`);
@@ -644,6 +695,7 @@
   function syncLike() { const c = L.current(), on = !!c && L.liked(c.key), b = $(".full-like"); b.innerHTML = I.heart(on); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", on ? "取消喜欢" : "喜欢"); }
   L.on("state", (on) => {
     body.classList.toggle("playing", on);
+    wake();
     $$('[data-act="toggle"]').forEach((b) => { b.innerHTML = on ? I.pause : I.play; b.setAttribute("aria-label", on ? "暂停" : L.failed ? "重试播放" : "播放"); });
     if (on) smooth();
   });
@@ -652,7 +704,7 @@
   L.on("failed", (on) => {
     body.classList.toggle("failed", on);
     const c = L.current();
-    if (on) $(".np-sub").textContent = "没放出来，点播放键重试";
+    if (on) $(".np-sub").textContent = "播放失败，点击重试";
     else if (c) $(".np-sub").textContent = `李志 —《${L.album(c.albumId).title}》`;
     $$('[data-act="toggle"]').forEach((b) => b.setAttribute("aria-label", on ? "重试播放" : L.playing ? "暂停" : "播放"));
   });
@@ -676,6 +728,7 @@
     d = d || L.length;
     const p = d ? Math.min(100, (t / d) * 100) : 0;
     const t0 = L.fmtTime(t), t1 = d ? "-" + L.fmtTime(Math.max(0, d - t)) : "–:––";
+    dock.style.setProperty("--p", p.toFixed(1) + "%");
     const sets = [];
     if (wideMQ.matches) sets.push([barSeek, barT]);
     if (!full.hidden) sets.push([fullSeek, fullT]);
@@ -719,16 +772,23 @@
   // ---------- 歌词 ----------
   // 每一句是一个按钮：点击或回车跳到那一句
   function lyricItems(ls) {
-    if (ls === null) return `<li class="empty">歌词加载中……</li>`;
-    if (ls === false) return `<li class="empty">歌词没加载出来。<button class="link" data-relyrics>重试</button></li>`;
-    if (!ls.length) return `<li class="empty">这首没有歌词。</li>`;
+    if (ls === null) return `<li class="empty">歌词加载中…</li>`;
+    if (ls === false) return `<li class="empty">歌词加载失败 <button class="link" data-relyrics>重试</button></li>`;
+    if (!ls.length) return `<li class="empty">暂无歌词</li>`;
     const intro = ls[0].t > 8 ? `<li class="intro" hidden></li>` : "";
-    return intro + ls.map((l, i) => `<li class="${l.text ? "" : "gap"}"><button data-li="${i}"${l.text ? "" : ` aria-label="间奏"`}>${l.text ? esc(l.text) : "· · ·"}</button></li>`).join("");
+    return intro + ls.map((l, i) => `<li class="${l.text ? "" : i && !ls[i - 1].text ? "gap dup" : "gap"}"><button data-li="${i}"${l.text ? "" : ` aria-label="间奏"`}>${l.text ? esc(l.text) : `<span class="notes" aria-hidden="true"><i>♪</i><i>♫</i><i>♪</i></span>`}</button></li>`).join("");
   }
   L.on("lyrics", (ls) => { introText = null; $(".lyr").innerHTML = lyricItems(ls); $(".full-lyr").innerHTML = lyricItems(ls); markLine(); centerLine(true); paintTime(L.time, L.length); });
   // 正在唱的一句清楚；离它两句的淡一点，三句以上更淡（只处理看得见的列表）
+  // 连续几行空白（间奏）只显示第一行音符，唱到后面几行时仍然高亮、定位到第一行
+  function shownLine() {
+    let i = L.line;
+    const ls = L.lyrics || [];
+    while (i > 0 && ls[i] && !ls[i].text && !ls[i - 1].text) i--;
+    return i;
+  }
   function markLine() {
-    const i = L.line;
+    const i = shownLine();
     for (const list of [$(".lyr"), $(".full-lyr")]) {
       if (!list.offsetParent) continue;
       list.querySelectorAll("[data-li]").forEach((b, j) => {
@@ -740,19 +800,26 @@
       });
     }
   }
-  // 自己滚动、用键盘翻歌词后进入“阅读”状态：不自动跟随，所有行都清楚，直到点“回到当前句”、点某一句或换歌
+  // 自己滚动、用键盘翻歌词后进入“阅读”状态：不自动跟随，所有行都清楚。3 秒没有操作（滚动停下后算起）就平滑滚回当前句；
+  // 点某一句、换歌也会立刻回去
   function freeScroll(list, on) {
     if (!list) return;
+    clearTimeout(list._back);
     list.classList.toggle("free", on);
-    syncBackNow();
+    if (on) list._back = setTimeout(() => backToLine(list), 3000);
   }
-  function syncBackNow() {
-    $(".panel .back-now").hidden = !($(".lyr").classList.contains("free") && !$(".lyr").hidden);
-    $(".full .back-now").hidden = !($(".full-lyr").classList.contains("free") && full.dataset.mode === "lyrics");
+  function backToLine(list) {
+    freeScroll(list, false);
+    if (!list.offsetParent) return;
+    const btn = list.querySelectorAll("[data-li]")[shownLine()];
+    const el = btn ? btn.parentElement : list.querySelector(".intro"); if (!el) return;
+    list.scrollTo({ top: el.offsetTop - list.clientHeight * 0.22, behavior: reduced.matches ? "auto" : "smooth" });
   }
   const SCROLL_KEYS = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "];
   for (const list of [$(".lyr"), $(".full-lyr")]) {
     ["wheel", "touchmove"].forEach((ev) => list.addEventListener(ev, () => freeScroll(list, true), { passive: true }));
+    // 手指离开后的惯性滚动还在走时也算“在操作”，停下来才开始计 3 秒
+    list.addEventListener("scroll", () => { if (list.classList.contains("free")) freeScroll(list, true); }, { passive: true });
     list.addEventListener("keydown", (e) => { if (SCROLL_KEYS.includes(e.key) && !(e.key === " " && e.target.closest("button"))) freeScroll(list, true); });
   }
   // 当前句停在上方约 1/4 处，要唱的在下面。换句时列表一次滚到位，再让看得见的行从原来的位置自上而下依次往上滑
@@ -760,7 +827,7 @@
   function centerLine(instant) {
     for (const list of [$(".lyr"), $(".full-lyr")]) {
       if (list.classList.contains("free") || !list.offsetParent) continue;
-      const btn = list.querySelectorAll("[data-li]")[L.line];
+      const btn = list.querySelectorAll("[data-li]")[shownLine()];
       const el = btn ? btn.parentElement : list.querySelector(".intro"); if (!el) continue;
       const from = list.scrollTop;
       list.scrollTop = el.offsetTop - list.clientHeight * 0.22;
@@ -790,7 +857,7 @@
     $(".que").innerHTML = `${cur ? `<h3>正在播放</h3><div class="rows" data-list="${cur.key}" style="margin:0">${row(cur, 0, { cover: true })}</div>` : ""}
       <h3 style="margin-top:18px">接下来 · ${up.length} 首${up.length ? `<button data-qclear>清空</button>` : ""}</h3>
       ${up.length ? up.map((t, i) => `<div class="row"><img class="cv" src="${L.album(t.albumId).cover}" alt="" loading="lazy"><button class="row-main" data-qi="${i}" aria-label="跳到：${esc(t.title)}"><span class="tt">${esc(t.title)}</span><span class="fl">《${esc(L.album(t.albumId).title)}》</span></button><button class="ib" data-qx="${i}" aria-label="从队列移除：${esc(t.title)}">${I.close}</button></div>`).join("")
-        : `<p class="empty">队列空了。曲目右边的“更多”里可以加歌。</p>`}`;
+        : `<p class="empty">队列为空</p>`}`;
   }
 
   // ---------- 全屏下拉关闭 ----------

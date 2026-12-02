@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>李志 · 唱片柜</title>
-<meta name="description" content="李志全部 21 张唱片在线听：逐行滚动歌词、搜一句从那一句开始放、队列与喜欢。非官方乐迷档案站。">
+<meta name="description" content="在线收听李志全部 21 张唱片，附同步歌词。非官方乐迷站。">
 <meta name="theme-color" content="#f2f2f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="李志 · 唱片柜">
-<meta property="og:description" content="李志全部 21 张唱片在线听，逐行滚动歌词。非官方乐迷档案站。">
+<meta property="og:description" content="在线收听李志全部 21 张唱片，附同步歌词。非官方乐迷站。">
 <meta property="og:image" content="https://lz.wulill.bond/assets/covers/800/2014-1701.webp">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23e5322d%27/%3E%3Ctext x=%2732%27 y=%2746%27 font-size=%2738%27 text-anchor=%27middle%27 fill=%27%23fff%27 font-family=%27serif%27 font-weight=%27900%27%3E李%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
@@ -33,14 +33,14 @@
     <a href="#liked" data-nav="liked" title="喜欢的歌"><span class="ico" data-icon="heart"></span><span class="lbl">喜欢的歌</span><b class="count" id="likeCount"></b></a>
     <a href="#recent" data-nav="recent" title="最近播放"><span class="ico" data-icon="history"></span><span class="lbl">最近播放</span></a>
   </nav>
-  <p class="side-note">非官方乐迷档案站<br><a href="https://lizhi.wulill.bond/">经典版 lizhi.wulill.bond</a></p>
+  <p class="side-note">非官方乐迷站<br><a href="https://lizhi.wulill.bond/">经典版 lizhi.wulill.bond</a></p>
  </div>
 </aside>
 
 <main id="view" tabindex="-1"></main>
 
 <!-- 曲目清单没取到时：页面照样能浏览，只是不能播放 -->
-<p class="banner glass" role="alert" hidden><span>曲目清单没有取到，暂时不能播放，唱片和年表照常能看。</span><button data-act="reload">重试</button></p>
+<p class="banner glass" role="alert" hidden><span>曲目加载失败，暂时无法播放</span><button data-act="reload">重试</button></p>
 
 <!-- 平板、手机上歌词 / 队列是抽屉：点这层背景关闭 -->
 <div class="scrim" data-act="closepanel" hidden></div>
@@ -55,13 +55,12 @@
   </div>
   <ol class="lyr" id="pane-lyrics" role="tabpanel" aria-labelledby="tab-lyrics"></ol>
   <div class="que" id="pane-queue" role="tabpanel" aria-labelledby="tab-queue" hidden></div>
-  <button class="back-now glass" data-act="backnow" hidden>回到当前句</button>
 </aside>
 
 <div class="player glass" role="region" aria-label="播放器">
   <button class="np" data-act="full" aria-label="打开正在播放">
     <span class="np-cover"><img alt=""></span>
-    <span class="np-text"><b class="np-title">还没有在放</b><span class="np-sub">点一张唱片开始</span></span>
+    <span class="np-text"><b class="np-title">未在播放</b><span class="np-sub">选一张唱片开始</span></span>
   </button>
   <div class="ctl">
     <button class="ib sm" data-act="shuffle" aria-label="随机播放" aria-pressed="false" title="随机播放"></button>
@@ -85,6 +84,8 @@
   <a href="#search" data-nav="search"><span class="ico" data-icon="search"></span>搜索</a>
   <a href="#library" data-nav="library" data-also="liked recent places timeline"><span class="ico" data-icon="library"></span>我的</a>
 </nav>
+<!-- 手机上播放条和标签栏平时收在这个按钮里：显示当前封面，外圈是播放进度；点开展开，点别处、换页、滚动时收回 -->
+<button class="dock glass" aria-label="播放器与导航" aria-expanded="false"><img alt=""><span class="dock-mark">李</span></button>
 
 <!-- 全屏正在播放。data-mode：art（封面模式）/ lyrics（歌词模式）。
      手机：两种模式切换；桌面：左栏封面与控制，右栏歌词，歌词模式关掉时左栏居中；矮的横屏：封面在左、控制在右 -->
@@ -113,7 +114,6 @@
     </div>
   </div>
   <ol class="full-lyr" aria-label="歌词"></ol>
-  <button class="back-now glass" data-act="backnow" hidden>回到当前句</button>
 </section>
 
 <div class="menu glass" hidden role="menu"></div>

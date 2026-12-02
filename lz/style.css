@@ -53,7 +53,7 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: color-mix(in srgb, var(--cover, var(--bg)) calc(var(--amb-op) * (1 - var(--veil-a)) * 100%), var(--bg)); transition: background-color 1.2s ease; scroll-padding-top: 24px; }
-html.full-on { background: color-mix(in srgb, var(--cover, #222) 50%, #000); }
+html.full-on { background: var(--full-c, #222); }
 body { color: var(--ink); font: 15px/1.5 var(--text); -webkit-font-smoothing: antialiased; min-height: 100vh; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 a { color: inherit; text-decoration: none; }
@@ -92,6 +92,10 @@ img { display: block; }
 .ambient img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(90px) saturate(1.6); opacity: 0; transition: opacity 1.2s ease; transform: scale(1.1); }
 .ambient img.on { opacity: var(--amb-op); }
 .ambient::after { content: ""; position: absolute; inset: 0; background: var(--bg); opacity: var(--veil-a); }
+/* 触屏（iOS Safari）：状态栏和底部工具栏取的是 html 的纯底色，模糊封面颜色有起伏，接缝处会割裂。
+   让模糊封面在屏幕上下各约 18% 渐隐，边缘只剩和工具栏同一个底色。.ambient 上下各超出 12%，
+   所以屏幕上沿在它的 9.7%、下沿在 90.3% */
+@media (pointer: coarse) { .ambient { -webkit-mask-image: linear-gradient(transparent 9.7%, #000 24%, #000 76%, transparent 90.3%); mask-image: linear-gradient(transparent 9.7%, #000 24%, #000 76%, transparent 90.3%); } }
 
 /* ---------- 侧栏 ---------- */
 /* 侧栏和收起后的顶栏是同一块玻璃：位置、尺寸、圆角一起过渡（变形），里面的内容先淡出、换好布局再淡入 */
@@ -326,8 +330,6 @@ body.buffering .prog .t0::after { content: "…"; }
 /* 抽屉背后的遮罩：只在 1180px 以下出现，点它关闭；播放条在它上面，照样能用 */
 .scrim { position: fixed; inset: 0; z-index: 5; background: rgb(0 0 0 / .28); animation: fade var(--t2) ease; }
 @media (min-width: 1181px) { .scrim { display: none !important; } }
-.back-now { position: absolute; z-index: 3; left: 50%; bottom: 18px; transform: translateX(-50%); height: 36px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 600; animation: pop var(--t2) var(--spring); }
-.full .back-now { bottom: calc(24px + var(--safe-b)); left: auto; right: 6vw; transform: none; color: #fff; }
 .banner { position: fixed; z-index: 9; top: calc(var(--gap) + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - var(--gap) * 2)); display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 18px; border-radius: 18px; font-size: 14px; }
 .banner span { flex: 1; }
 .banner button { flex: none; height: 36px; padding: 0 16px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; }
@@ -338,13 +340,14 @@ body.loading [data-act="toggle"]::after { content: ""; position: absolute; inset
 .seg button.on { color: var(--ink); font-weight: 600; }
 .seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; background: var(--glass-strong); box-shadow: 0 2px 8px var(--shade), inset 0 1px 0 var(--edge); transition: transform var(--t2) var(--spring); }
 .panel[data-tab="queue"] .seg-thumb { transform: translateX(100%); }
-.lyr, .que { position: relative; overflow-y: auto; scrollbar-width: none; padding: 16px 22px 45vh; list-style: none; }
+.lyr, .que { position: relative; overflow-y: auto; overflow-x: hidden; overscroll-behavior-x: none; scrollbar-width: none; padding: 16px 22px 45vh; list-style: none; }
 .lyr { mask-image: linear-gradient(transparent, #000 10%, #000 80%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 80%, transparent); }
 
 /* 歌词：像 Apple Music——正在唱的一句清楚，离得越远越淡、越虚 */
 .lyr li, .full-lyr li { font: 600 22px/1.4 var(--display); letter-spacing: 0; color: var(--mute); margin: 0 -10px; transition: color .4s, opacity .4s, transform .4s; transform-origin: left center; }
-.lyr li > button, .full-lyr li > button { display: block; width: 100%; text-align: left; font: inherit; letter-spacing: inherit; color: inherit; padding: 8px 10px; border-radius: 12px; transition: background .15s; }
-.lyr li > button:hover, .full-lyr li > button:hover { background: var(--fill); }
+.lyr li > button, .full-lyr li > button { display: block; width: 100%; text-align: left; font: inherit; letter-spacing: inherit; color: inherit; padding: 8px 10px; border-radius: 12px; transition: color var(--t1); }
+/* 鼠标放上去不加底色方块，只把字提亮 */
+.lyr li:not(.on) > button:hover, .full-lyr li:not(.on) > button:hover { color: var(--ink-2); }
 .lyr li:hover, .full-lyr li:hover, .lyr li:focus-within, .full-lyr li:focus-within { opacity: 1; }
 .lyr li.on, .full-lyr li.on { color: var(--ink); transform: scale(1.03); }
 /* 离得越远越淡。不用 filter: blur：iOS Safari 上模糊的文字发虚，还会在行边缘画出紫色细线 */
@@ -353,7 +356,15 @@ body.loading [data-act="toggle"]::after { content: ""; position: absolute; inset
 /* 阅读状态（自己滚动过）：所有行一样清楚 */
 .lyr.free li, .full-lyr.free li { opacity: 1; color: var(--ink-2); }
 .lyr.free li.on, .full-lyr.free li.on { color: var(--ink); }
-.lyr li.gap, .full-lyr li.gap { letter-spacing: .4em; }
+/* 间奏：三个音符，唱到这里时依次上下跳；暂停时停住 */
+.notes { display: inline-flex; gap: .35em; }
+.lyr li.dup, .full-lyr li.dup { display: none; }
+.notes i { font-style: normal; display: inline-block; font-variant-emoji: text; }   /* iOS 别画成彩色表情 */
+li.gap.on .notes i { animation: hop 1.1s var(--spring) infinite; }
+li.gap.on .notes i:nth-child(2) { animation-delay: .15s; }
+li.gap.on .notes i:nth-child(3) { animation-delay: .3s; }
+body:not(.playing) li.gap.on .notes i { animation-play-state: paused; }
+@keyframes hop { 0%, 60%, 100% { translate: 0 0; } 25% { translate: 0 -.32em; } }
 .lyr .intro, .full-lyr .intro { font: 600 14px/1.5 var(--text); color: var(--accent); letter-spacing: 0; padding: 8px 10px; }
 .full .intro { color: #fff; opacity: .8; }
 .lyr .empty, .full-lyr .empty, .que .empty { font: 400 15px/1.6 var(--text); color: var(--ink-2); padding: 8px 10px; }
@@ -372,7 +383,12 @@ body.loading [data-act="toggle"]::after { content: ""; position: absolute; inset
   --ink: #fff; --ink-2: rgb(255 255 255 / .78); --mute: rgb(255 255 255 / .5); --fill: rgb(255 255 255 / .14); --fill-2: rgb(255 255 255 / .26); --shade: rgb(0 0 0 / .28); }
 .full[data-mode="art"] { grid-template-columns: minmax(0, 1fr); }
 .full[data-mode="art"] .full-lyr { display: none; }
-.full-bg { position: absolute; inset: -20%; z-index: -1; background: #222; }
+/* 底色和 html.full-on、theme-color 同一个颜色 --full-c（封面色按和下面模糊图同样的 saturate / brightness 算出来，app.js 的 fullTone）：
+   Safari 拿它给状态栏和工具栏上色 */
+.full-bg { position: absolute; inset: -20%; z-index: -1; background: var(--full-c, #222); }
+/* 触屏：屏幕上下各一层不动的渐变，把模糊封面过渡到这个底色，和状态栏、工具栏接上。
+   不能把遮罩放在图片上：图片一直在缓慢放大漂移，遮罩会跟着被推出屏幕。.full-bg 上下各超出 20%，屏幕上沿在 14.3%、下沿在 85.7% */
+@media (pointer: coarse) { .full-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--full-c, #222) 14.3%, transparent 24%, transparent 76%, var(--full-c, #222) 85.7%); } }
 .full-bg img { width: 100%; height: 100%; object-fit: cover; filter: blur(80px) saturate(1.6) brightness(.55); transform: scale(1.15); animation: drift 30s ease-in-out infinite alternate; }
 .grab { position: absolute; z-index: 2; top: 10px; left: 50%; transform: translateX(-50%); width: 88px; height: 28px; display: grid; place-items: center; border-radius: 14px; }
 .grab i { width: 40px; height: 5px; border-radius: 3px; background: rgb(255 255 255 / .55); transition: background var(--t1), width var(--t1) var(--spring); }
@@ -384,6 +400,7 @@ body:not(.playing) .full-cover { transform: scale(.86); }
 .full-info { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-top: 26px; }
 .full-thumb { display: none; width: 56px; height: 56px; border-radius: 10px; object-fit: cover; box-shadow: 0 6px 16px rgb(0 0 0 / .3); }
 .full-title { font: 700 22px/1.25 var(--display); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.full .full-title { display: block; margin: 0; }   /* 是 h2：别带上页面标题的上下外边距，否则和左边小封面对不齐 */
 .full-sub { color: var(--ink-2); font-size: 15px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .full-like { width: 40px; height: 40px; font-size: 22px; background: var(--fill); }
 .full-like:hover { background: var(--fill-2); }
@@ -402,9 +419,16 @@ body:not(.playing) .full-cover { transform: scale(.86); }
 .full-tools { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 10px; margin-top: 18px; }
 .full-tools .ib { width: 40px; height: 40px; font-size: 20px; color: var(--ink-2); }
 .full-next { text-align: center; font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.full-lyr { list-style: none; height: 86vh; overflow-y: auto; padding: 19vh 0 66vh; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 12%, #000 78%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 78%, transparent); position: relative; animation: fade .4s ease; }
+.full-lyr { list-style: none; height: 86vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y; padding: 19vh 0 66vh; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 12%, #000 78%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 78%, transparent); position: relative; animation: fade .4s ease; }
 .full-lyr li { font-size: clamp(26px, 2.7vw, 40px); line-height: 1.3; margin: 0 -14px; }
 .full-lyr li > button { padding: 12px 14px; }
+/* 全屏歌词的质感：PingFang 最粗只到 Semibold，再加一圈细描边把字压实；没唱到的行用半透明白（不是灰），
+   当前行纯白、带一点柔光。不用 filter: blur（iOS 上会发虚、出紫边） */
+.full-lyr li { color: rgb(255 255 255 / .36); -webkit-text-stroke: .45px currentColor; letter-spacing: .01em; }
+.full-lyr li.on { color: #fff; text-shadow: 0 0 22px rgb(255 255 255 / .3); transform: scale(1.02); }
+.full-lyr li.d2 { opacity: .8; }
+.full-lyr li.d3 { opacity: .55; }
+.full-lyr.free li { color: rgb(255 255 255 / .62); }
 
 /* ---------- 菜单、提示、标签栏 ---------- */
 .menu { position: fixed; z-index: 30; border-radius: 16px; padding: 6px; min-width: 196px; background: var(--glass-strong); animation: pop var(--t2) var(--spring); transform-origin: top right; }
@@ -412,7 +436,7 @@ body:not(.playing) .full-cover { transform: scale(.86); }
 .menu button:hover { background: var(--fill); }
 .toast { position: fixed; z-index: 40; left: 50%; bottom: calc(var(--player-h) + var(--gap) * 2 + 12px + var(--safe-b)); transform: translate(-50%, 10px); padding: 10px 18px; border-radius: 999px; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity var(--t2), transform var(--t2) var(--spring); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
-.tabbar { display: none; }
+.tabbar, .dock { display: none; }
 .noscript { padding: 40px; font-size: 17px; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -432,9 +456,9 @@ body:not(.playing) .full-cover { transform: scale(.86); }
 }
 /* ---------- 手机：侧栏换成浮动的玻璃标签栏，播放条缩成迷你播放器浮在它上面 ---------- */
 @media (max-width: 760px) {
-  :root { --player-h: 60px; --tab-h: 58px; --gap: 10px; }
+  :root { --player-h: 60px; --tab-h: 58px; --gap: 10px; --dock: var(--tab-h); }
   .side { display: none; }
-  #view, body.panel-open #view { padding: 22px 16px calc(var(--player-h) + var(--tab-h) + 44px + var(--safe-b)); }
+  #view, body.panel-open #view { padding: 22px 16px calc(var(--dock) + var(--gap) + 36px + var(--safe-b)); }
   .player { left: var(--gap); right: var(--gap); bottom: calc(var(--tab-h) + var(--gap) * 2 + var(--safe-b)); grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr; padding: 5px 6px 5px 5px; }
   .np-cover { width: 50px; height: 50px; }
   .ctl { gap: 0; }
@@ -446,6 +470,27 @@ body:not(.playing) .full-cover { transform: scale(.86); }
   .tabbar a.on { color: var(--accent); background: var(--fill); }
   .panel { inset: calc(var(--gap) + env(safe-area-inset-top, 0px)) var(--gap) calc(var(--tab-h) + var(--player-h) + var(--gap) * 3 + var(--safe-b)); width: auto; max-width: none; z-index: 7; background: var(--glass-strong); }
   .toast { bottom: calc(var(--tab-h) + var(--player-h) + var(--gap) * 3 + 12px + var(--safe-b)); }
+  body:not(.dock-open) .toast { bottom: calc(var(--dock) + var(--gap) + 12px + var(--safe-b)); }
+  /* 右下角的收纳按钮；展开时播放条和标签栏从它这里长出来，收起时缩回去 */
+  .dock { display: grid; place-items: center; position: fixed; z-index: 6; right: var(--gap); bottom: calc(var(--gap) + var(--safe-b)); width: var(--dock); height: var(--dock); border-radius: 50%; padding: 0;
+    transition: opacity .18s ease .26s, scale var(--t2) var(--spring); }
+  .dock::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: conic-gradient(var(--accent) var(--p, 0%), var(--fill-2) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
+  .dock { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  .dock img { width: calc(100% - 14px); height: calc(100% - 14px); border-radius: 50%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
+  .dock img:not([src]) { display: none; }
+  .dock img[src] + .dock-mark { display: none; }
+  .dock-mark { font: 700 22px/1 var(--display); color: var(--accent); }
+  .dock:active { scale: .92; }
+  body.playing .dock img { animation: spin 18s linear infinite; }
+  /* 展开：标签栏从右下角按钮那个圆向左长开（clip-path），播放条随后从标签栏后面升起；收起倒过来：播放条先沉下去，标签栏缩回圆里，按钮再浮出来。
+     展开状态的裁切框比元素大一圈，阴影不会被裁掉 */
+  body.dock-open .dock { opacity: 0; pointer-events: none; transition: opacity .12s ease; }
+  .tabbar { clip-path: inset(-40px round 69px); transition: clip-path .52s var(--spring), visibility 0s; }
+  .tabbar a { transition: background var(--t1), color var(--t1), transform var(--t1) var(--spring), opacity .28s ease .1s, translate .52s var(--spring) .04s; }
+  .player { transition: translate .5s var(--spring) .08s, opacity .24s ease .08s, visibility 0s; }
+  body:not(.dock-open) .tabbar { clip-path: inset(0 0 0 calc(100% - var(--tab-h)) round calc(var(--tab-h) / 2)); visibility: hidden; pointer-events: none; transition: clip-path .38s var(--spring) .06s, visibility 0s .44s; }
+  body:not(.dock-open) .tabbar a { opacity: 0; translate: 24px 0; transition: opacity .12s ease, translate .3s var(--spring); }
+  body:not(.dock-open) .player { translate: 0 calc(var(--tab-h) + var(--gap)); opacity: 0; visibility: hidden; pointer-events: none; transition: translate .3s var(--spring), opacity .16s ease, visibility 0s .3s; }
   .sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
   .frame .pp { opacity: 1; transform: none; width: 40px; height: 40px; top: calc(100cqw - 48px); right: 8px; }
   /* 专辑头、“今天这首”：左边小封面、右边文字；按钮单独一整行，标签不会被挤断 */
@@ -472,8 +517,6 @@ body:not(.playing) .full-cover { transform: scale(.86); }
   .row-main { padding: 6px 0; }
   .que .row { grid-template-columns: 40px minmax(0, 1fr) 40px; }
   .que .row[data-key] { grid-template-columns: 40px minmax(0, 1fr) 40px 40px; }
-  .back-now { bottom: 14px; }
-  .full .back-now { right: 24px; bottom: calc(150px + var(--safe-b)); }
   /* 全屏：一列从上到下；.full-main 拆开（display: contents），两种模式只是换顺序、显隐 */
   .full, .full[data-mode="art"] { display: flex; flex-direction: column; align-items: stretch; padding: calc(env(safe-area-inset-top, 0px) + 44px) 24px calc(18px + var(--safe-b)); }
   .full-main { display: contents; }
@@ -488,9 +531,16 @@ body:not(.playing) .full-cover { transform: scale(.86); }
   .full-ctl .ib.sm { width: 44px; height: 44px; }
   .full-tools { order: 5; margin-top: 10px; grid-template-columns: 44px minmax(0, 1fr) 44px; }
   .full-tools .ib { width: 44px; height: 44px; }
-  .full-lyr { order: 2; flex: 1; height: auto; min-height: 0; padding: 14vh 0 60vh; margin: 8px -4px 0; }
-  .full-lyr li { font-size: 26px; margin: 0; }
-  .full-lyr li > button { padding: 10px 4px; }
+  /* 歌词模式播放中静置 3 秒（.calm）：进度条、控制键、底部工具往下沉、收起高度，歌词跟着长高占满 */
+  .full-prog, .full-ctl, .full-tools { max-height: 120px; transition: max-height .55s var(--spring), margin .55s var(--spring), opacity .3s ease, translate .55s var(--spring); }
+  .full.calm[data-mode="lyrics"] :is(.full-prog, .full-ctl, .full-tools) { max-height: 0; margin-top: 0; opacity: 0; translate: 0 18px; overflow: hidden; pointer-events: none; }
+  /* 上下留白用滚动内容里的占位块，不用 padding：padding 在弹性布局里不能被压缩，会把下面的进度条和控制键挤出屏幕 */
+  .full-lyr { order: 2; flex: 1; height: auto; min-height: 0; padding: 0; margin: 8px -4px 0; }
+  .full-lyr::before, .full-lyr::after { content: ""; display: block; }
+  .full-lyr::before { height: 14vh; }
+  .full-lyr::after { height: 60vh; }
+  .full-lyr li { font-size: 30px; line-height: 1.25; margin: 0; }
+  .full-lyr li > button { padding: 12px 4px; }
   .full[data-mode="lyrics"] .full-art { display: none; }
   .full[data-mode="lyrics"] .full-info { order: 1; grid-template-columns: 56px minmax(0, 1fr) auto; margin-top: 4px; animation: fade var(--t2) ease; }
   .full[data-mode="lyrics"] .full-thumb { display: block; }
@@ -523,6 +573,6 @@ body:not(.playing) .full-cover { transform: scale(.86); }
   .full[data-mode="lyrics"] .full-info { grid-template-columns: 52px minmax(0, 1fr) auto; }
   .full[data-mode="lyrics"] .full-thumb { display: block; width: 52px; height: 52px; }
   .full-lyr { height: calc(100vh - 30px); flex: none; padding: 22vh 0 75vh; margin: 0; }
+  .full-lyr::before, .full-lyr::after { display: none; }   /* 这里是固定高度，用 padding 留白 */
   .full-lyr li { font-size: 22px; }
-  .full .back-now { bottom: 14px; right: 24px; }
 }

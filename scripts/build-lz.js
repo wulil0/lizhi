@@ -35,9 +35,9 @@ html = html.replace(/(href|src)="\/((?:js\/)?[\w-]+\.(?:css|js))"/g, (m, attr, f
 });
 write("index.html", html);
 write("404.html", `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>没有这个页面 · 李志 · 唱片柜</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>找不到页面 · 李志 · 唱片柜</title>
 <meta name="robots" content="noindex"><link rel="stylesheet" href="/${renamed["style.css"]}"></head>
-<body><main style="padding:12vh 24px;max-width:560px;margin:0 auto"><h1>没有这个页面</h1><p class="lede">地址可能打错了，或者文件已经换了名字。</p><p class="btns"><a class="btn" href="/">回到唱片柜</a></p></main></body></html>
+<body><main style="padding:12vh 24px;max-width:560px;margin:0 auto"><h1>找不到页面</h1><p class="lede">页面不存在或已移除</p><p class="btns"><a class="btn" href="/">回到唱片柜</a></p></main></body></html>
 `);
 write("robots.txt", "User-agent: *\nAllow: /\n");
 

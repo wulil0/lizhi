@@ -217,7 +217,7 @@
     emit("state", false);
     emit("loading", false);
     emit("failed", true);
-    emit("error", "这首暂时放不了，点播放键重试");
+    emit("error", "播放失败，点击重试");
   }
   function retry() {
     const t = current(); if (!t) return;
