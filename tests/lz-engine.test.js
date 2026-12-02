@@ -90,7 +90,7 @@ function setup({ saved, manifest = MANIFEST } = {}) {
   vm.runInContext(ENGINE, ctx);
   const L = ctx.Lizhi;
   const events = [];
-  for (const type of ["error", "failed", "track"]) L.on(type, (d) => events.push([type, d]));
+  for (const type of ["error", "failed", "track", "state"]) L.on(type, (d) => events.push([type, d]));
   return {
     L, events, fail, ls,
     gate(id) { let release; const p = new Promise((r) => (release = r)); gates.set(id, { p }); return () => { gates.delete(id); release(); }; },
@@ -103,6 +103,18 @@ const origPlay = FakeAudio.prototype.play;
 FakeAudio.prototype.play = function () { lastAudio = this; return origPlay.call(this); };
 const origRemove = FakeAudio.prototype.removeAttribute;
 FakeAudio.prototype.removeAttribute = function (n) { lastAudio = this; return origRemove.call(this, n); };
+
+test("播放中切歌：换音源期间不报“暂停”，界面不闪、封面不跳回原位", async () => {
+  const e = setup(); await e.L.load();
+  e.L.playTrack("A1/1"); await tick(30);
+  assert.equal(e.L.playing, true);
+  e.events.length = 0;
+  const release = e.gate("sign:A1/2.mp3");
+  e.L.playTrack("A1/2"); await tick(20);
+  assert.deepEqual(e.events.filter(([t, d]) => t === "state" && d === false), [], "签名期间没有 state=false");
+  release(); await tick(30);
+  assert.equal(e.L.playing, true);
+});
 
 test("快速切歌：旧曲目的签名晚到，不会覆盖新曲目的音源（PL-01）", async () => {
   const e = setup(); await e.L.load();

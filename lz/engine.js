@@ -130,6 +130,7 @@
   let intent = 0;          // 点击序号：“从这一句开始”要先等歌词，期间又点了别的就作废
   let attempt = 0;         // 同一首歌的第几次取音源（重签、换格式）
   let srcI = 0, tries = 0, loading = false, failed = false, signedAt = 0, playedSeq = -1;
+  let switching = false;   // 正在播放时切到下一首：换音源中途不对外报“暂停”，界面不闪、封面不跳
   const SIGN_FRESH = 50 * 60e3;   // 签名链接有效 2 小时，服务端会复用 1 小时内签过的：暂停超过 50 分钟就重签
   const durations = store.get("durations", {});
 
@@ -157,7 +158,10 @@
     if (!t) return;
     const my = ++seq;
     lyrics = []; line = -1; pendingSeek = at; failed = false;
+    const wasPlaying = api.playing || switching;
+    switching = autoplay && wasPlaying;
     stopAudio();
+    if (wasPlaying && !switching) emit("state", false);
     emit("track", t);
     emit("failed", false);
     emit("lyrics", null);
@@ -194,7 +198,10 @@
       if (e && e.name === "NotAllowedError") { emit("state", false); return; }   // 浏览器要求再点一下
       fail(t, my, a);
     } finally {
-      if (my === seq && a === attempt) { loading = false; emit("loading", false); }
+      if (my === seq && a === attempt) {
+        loading = false; emit("loading", false);
+        if (switching) { switching = false; if (audio.paused) emit("state", false); }
+      }
     }
   }
   // 出错：先重签同一个音源一次（链接可能过期），再换下一种格式，都不行就停在这首、等用户点重试
@@ -204,8 +211,10 @@
     pendingSeek = at;
     if (tries < 1) { tries++; return attach(t, my, srcI); }
     if (srcI + 1 < t.sources.length) return attach(t, my, srcI + 1);
+    switching = false;
     stopAudio();
     loading = false; failed = true;
+    emit("state", false);
     emit("loading", false);
     emit("failed", true);
     emit("error", "这首暂时放不了，点播放键重试");
@@ -480,7 +489,7 @@
     }
   });
   audio.addEventListener("play", () => emit("state", true));
-  audio.addEventListener("pause", () => { emit("state", false); saveState(); });
+  audio.addEventListener("pause", () => { if (!switching) emit("state", false); saveState(); });
   audio.addEventListener("seeked", saveState);
   audio.addEventListener("waiting", () => emit("buffering", true));
   audio.addEventListener("playing", () => {

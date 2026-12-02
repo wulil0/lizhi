@@ -275,7 +275,9 @@ body:not(.playing) .eq i { animation-play-state: paused; transform: scaleY(.35);
 .np-cover { flex: none; width: 60px; height: 60px; border-radius: 50%; overflow: hidden; background: var(--fill); box-shadow: 0 4px 12px var(--shade); }
 .np-cover img { width: 100%; height: 100%; object-fit: cover; }
 .np-cover img:not([src]), .full-thumb:not([src]) { visibility: hidden; }
-body.playing .np-cover img { animation: spin 18s linear infinite; }
+/* 封面一直挂着旋转动画，暂停时冻结在当前角度：切歌、暂停都不会跳回 0° */
+.np-cover img { animation: spin 18s linear infinite; animation-play-state: paused; }
+body.playing .np-cover img { animation-play-state: running; }
 .np-text { min-width: 0; }
 .np-title { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-sub { display: block; font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -343,6 +345,9 @@ body.loading [data-act="toggle"]::after { content: ""; position: absolute; inset
 .que h3 { font-size: 13px; font-weight: 600; color: var(--ink-2); margin: 6px 0 6px; display: flex; justify-content: space-between; align-items: center; }
 .que h3 button { color: var(--accent); font-weight: 500; }
 .que .row { grid-template-columns: 40px minmax(0, 1fr) 32px; }
+/* “正在播放”那一行是完整的曲目行：喜欢、更多两个按钮，不显示时长 */
+.que .row[data-key] { grid-template-columns: 40px minmax(0, 1fr) 32px 32px; }
+.que .row .du { display: none; }
 .que .row .ib { opacity: 1; }
 
 /* ---------- 全屏正在播放 ----------
@@ -452,6 +457,7 @@ body:not(.playing) .full-cover { transform: scale(.86); }
   .row .ib { opacity: 1; width: 40px; height: 40px; }
   .row-main { padding: 6px 0; }
   .que .row { grid-template-columns: 40px minmax(0, 1fr) 40px; }
+  .que .row[data-key] { grid-template-columns: 40px minmax(0, 1fr) 40px 40px; }
   .back-now { bottom: 14px; }
   .full .back-now { right: 24px; bottom: calc(150px + var(--safe-b)); }
   /* 全屏：一列从上到下；.full-main 拆开（display: contents），两种模式只是换顺序、显隐 */
