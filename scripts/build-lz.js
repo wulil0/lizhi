@@ -15,7 +15,7 @@ const write = (to, buf) => { fs.mkdirSync(path.dirname(path.join(OUT, to)), { re
 const copy = (from, to) => write(to, fs.readFileSync(path.join(ROOT, from)));
 
 // 带指纹的资源：源文件 → 站点路径（不含指纹）
-const ASSETS = { "lz/style.css": "style.css", "lz/app.js": "app.js", "lz/engine.js": "engine.js", "lz/icons.js": "icons.js", "js/data.js": "js/data.js", "js/lrc.js": "js/lrc.js" };
+const ASSETS = { "lz/style.css": "style.css", "lz/app.js": "app.js", "lz/engine.js": "engine.js", "lz/icons.js": "icons.js", "lz/boot.js": "boot.js", "js/data.js": "js/data.js", "js/lrc.js": "js/lrc.js" };
 const renamed = {};
 for (const [from, to] of Object.entries(ASSETS)) {
   const buf = fs.readFileSync(path.join(ROOT, from));

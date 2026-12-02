@@ -56,6 +56,19 @@
       if (!r.ok) throw new Error("曲目清单 HTTP " + r.status);
       manifest = await r.json();
     } finally { clearTimeout(timer); }
+    apply(manifest);
+    store.set("manifest", manifest);   // 下次打开先用这份，页面一开始就是完整的
+    idle(loadIndex);   // 全文索引不急：空闲时或者进搜索页时再拉
+    return { albums, places: PLACES, timeline: TIMELINE };
+  }
+  // 用上次存下的曲目清单先把曲目摆好（同步，不等网络）；网络上的新清单到了再由 load() 覆盖
+  function loadCached() {
+    const m = store.get("manifest", null);
+    if (!m) return false;
+    try { apply(m); return true; } catch { return false; }
+  }
+  let restored = false;
+  function apply(manifest) {
     if (!manifest || typeof manifest.albums !== "object" || !manifest.albums) throw new Error("曲目清单格式不对");
     tracksByKey.clear();
     for (const album of albums) {
@@ -75,9 +88,7 @@
       }
     }
     ready = true;
-    restore();
-    idle(loadIndex);   // 全文索引不急：空闲时或者进搜索页时再拉
-    return { albums, places: PLACES, timeline: TIMELINE };
+    if (!restored) { restored = true; restore(); }   // 只恢复一次：网络清单晚到时不要打断已经在放的歌
   }
 
   // 搜索索引：idle → loading → ready / failed。到了或失败都发 index 事件，界面据此刷新
@@ -249,7 +260,7 @@
   const api = {
     esc, fmtTime, bus, store,
     on: (type, fn) => bus.addEventListener(type, (e) => fn(e.detail)),
-    load, loadIndex,
+    load, loadCached, loadIndex,
     album: (id) => byId.get(id),
     track: (key) => tracksByKey.get(key),
     get albums() { return albums; },

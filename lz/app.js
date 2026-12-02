@@ -17,18 +17,19 @@
 
   // ---------- 图标 ----------
   $$("[data-icon]").forEach((e) => (e.innerHTML = e.dataset.icon === "heart" ? I.heart(true) : I[e.dataset.icon]));
-  const ACT_ICON = { shuffle: I.shuffle, prev: I.prev, next: I.next, toggle: I.play, repeat: I.repeat, lyrics: I.lyrics, queue: I.queue, mute: I.volume, like: I.heart(false), mode: I.lyrics, fullqueue: I.queue, closepanel: I.close };
+  const ACT_ICON = { shuffle: I.shuffle, prev: I.prev, next: I.next, toggle: I.play, repeat: I.repeat, lyrics: I.lyrics, queue: I.queue, mute: I.volume, like: I.heart(false), mode: I.lyrics, fullqueue: I.queue };
   $$("button[data-act]").forEach((b) => { if (ACT_ICON[b.dataset.act]) b.innerHTML = ACT_ICON[b.dataset.act]; });   // 只填按钮：遮罩也带 data-act
 
   // ---------- 神奇移动（FLIP） ----------
-  // 侧栏、面板让位时内容区的边距一次到位（只重排一次），再让看得见的块从旧位置平移、缩放回新位置；
+  // 侧栏收起、展开时内容区的边距一次到位（只重排一次），再让看得见的块从旧位置平移、缩放回新位置；
   // 不再让边距逐帧过渡，那样唱片墙每一帧都重排，卡片看着在抖。动画中途再触发时从当前画面位置接着走
-  const MOVE = "#view h1, #view h2, #view .today, #view .today > .art, #view .today-text, #view .today .btns, #view .sheet > *, #view .row, #view .album-head > *";
+  // 玻璃卡片（.today、.album-head）整块移动，不单独动里面的东西：玻璃里的子元素各自做变换时，Safari 会把玻璃背景画成黑的
+  const MOVE = "#view h1, #view h2, #view .today, #view .album-head, #view .sheet > *, #view .row";
   const SPRING = "cubic-bezier(.32, .72, 0, 1)";   // 和 style.css 的 --spring 一致
   const MOVE_EASE = { duration: 560, easing: SPRING, id: "move" };
   function magicMove(change) {
     if (reduced.matches) return change();
-    const els = $$(MOVE).filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.bottom > -80 && r.top < innerHeight + 80; });
+    const els = $$(MOVE).filter((el) => { if (el.parentElement.closest("#view .glass")) return false; const r = el.getBoundingClientRect(); return r.width && r.bottom > -80 && r.top < innerHeight + 80; });
     const before = new Map(els.map((el) => [el, el.getBoundingClientRect()]));
     els.forEach((el) => el.getAnimations().forEach((a) => a.id === "move" && a.cancel()));
     change();
@@ -66,8 +67,9 @@
     el.hidden = false;
   }
   // 换页：新页面的几块内容依次轻轻浮上来
+  let booted = false;   // 刷新后的第一次渲染不播动画
   function enterPage() {
-    if (reduced.matches) return;
+    if (reduced.matches || !booted) return;
     [...view.children].slice(0, 8).forEach((el, i) => el.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: i * 35, easing: SPRING, fill: "backwards" }));
   }
 
@@ -127,7 +129,7 @@
   const nowAlbum = () => L.current()?.albumId;
   const ph = (n) => `<div class="rows">${'<div class="row"><span></span><span><span class="ph" style="display:block;height:14px;width:40%"></span><span class="ph" style="display:block;height:12px;width:65%;margin-top:6px"></span></span></div>'.repeat(n)}</div>`;
   const frame = (a) => `<div class="frame${nowAlbum() === a.id ? " now" : ""}" data-album="${a.id}">
-      <a class="art" href="#album/${a.id}"><img src="${a.cover}" alt="《${esc(a.title)}》封面" loading="lazy" width="200" height="200"></a>
+      <a class="art" href="#album/${a.id}"><img src="${a.cover}" alt="《${esc(a.title)}》封面" width="200" height="200"></a>
       ${a.tracks.length ? `<button class="pp glass" data-play-album="${a.id}" aria-label="播放《${esc(a.title)}》">${I.play}</button>` : ""}
       <a href="#album/${a.id}"><b>${esc(a.title)}</b></a><span class="sub">${a.year} · ${esc(a.type.replace("专辑", ""))}</span></div>`;
   // 曲目行：整行可点；键盘上标题区是一个真正的按钮，喜欢和更多各自单独聚焦
@@ -171,8 +173,8 @@
             <span class="today-tint"></span>
             <a class="art" href="#album/${pa.id}"><img src="${pa.cover}" srcset="${pa.cover} 400w, ${pa.coverLarge} 800w" sizes="(max-width: 760px) 96px, 200px" width="200" height="200" alt="《${esc(pa.title)}》封面"></a>
             <div class="today-text">
-              <h2 id="todayH">今天这首 · ${esc(pick.title)}</h2>
-              <q id="todayQ" data-key="${pick.key}">${esc(L.firstLine(pick.key) || pick.title)}</q>
+              <h2 id="todayH">今天这首</h2>
+              <b class="today-title">${esc(pick.title)}</b>
               <p>《${esc(pa.title)}》· ${pa.year}</p>
             </div>
             <div class="btns"><button class="btn" data-play-key="${pick.key}">${I.play}播放这首</button><button class="btn alt" data-next-key="${pick.key}">${I.queue}下一首播放</button></div>
@@ -284,6 +286,7 @@
     if (next === "search" && page === "search") { pageArg = arg; return syncSearch(); }
     page = next; pageArg = arg;
     render();
+    syncAmbient();
     enterPage();
     scrollTo(0, 0);
     view.focus({ preventScroll: true });
@@ -304,7 +307,16 @@
   function rerender() {
     if (page === "search") return renderResults();
     const y = scrollY, f = document.activeElement, keep = f && view.contains(f) && (f.id || f.dataset.key || f.getAttribute("href"));
+    // 原来的封面图（加载好的、正在加载的）原样搬到新内容里：新建的 <img> 解码前是空的，整面唱片墙会闪一下
+    const loaded = new Map();
+    $$("img[src]", view).forEach((i) => { const k = i.getAttribute("src"); loaded.set(k, [...(loaded.get(k) || []), i]); });
     render();
+    $$("img", view).forEach((n) => {
+      const o = loaded.get(n.getAttribute("src"))?.shift(); if (!o) return;
+      if (o.classList.contains("ok")) n.classList.add("ok");   // 换回旧节点不会再触发 load，别把“已显示”标记弄丢
+      for (const a of n.attributes) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
+      n.replaceWith(o);
+    });
     scrollTo(0, y);
     if (keep) { const g = $(`#${CSS.escape(keep)}`, view) || $(`[data-key="${CSS.escape(keep)}"], [href="${CSS.escape(keep)}"]`, view); g?.focus({ preventScroll: true }); }
   }
@@ -428,7 +440,7 @@
     else if (a === "full") shown(full) ? closeFull() : openFull(el);
     else if (a === "mode") setMode(full.dataset.mode === "lyrics" ? "art" : "lyrics");
     else if (a === "fullqueue") setMode(full.dataset.mode === "queue" ? "art" : "queue");   // 在全屏里换成播放列表，不退出
-    else if (a === "reload") boot();
+    else if (a === "reload") boot(true);
     else if (a === "reindex") { L.loadIndex(); renderResults(); }
   }
   let lastVol = 0.8;
@@ -452,7 +464,7 @@
   function openPanel(tab, opener) {
     panelOpener = opener || document.activeElement;
     const wasHidden = !shown(panel);
-    magicMove(() => { reveal(panel); body.classList.add("panel-open"); });
+    reveal(panel); body.classList.add("panel-open");   // 面板悬浮，背后的内容不动
     showTab(tab);
     if (drawerMQ.matches) {
       reveal($(".scrim"));
@@ -465,7 +477,7 @@
   function closePanel({ fromPop, quiet } = {}) {
     if (!shown(panel)) return;
     if (quiet) { panel.hidden = true; body.classList.remove("panel-open"); }
-    else magicMove(() => { body.classList.remove("panel-open"); conceal(panel, OUT.slide, 260); });
+    else { body.classList.remove("panel-open"); conceal(panel, OUT.slide, 260); }
     conceal($(".scrim"), OUT.fade);
     syncPanelBtns();
     if (quiet) return;
@@ -504,6 +516,7 @@
     clearTimeout(swipeTimer);
     full.style.transform = full.style.transition = "";
     reveal(full);
+    syncAmbient();
     setInert(true);
     document.documentElement.style.overflow = "hidden";
     document.documentElement.classList.add("full-on");
@@ -532,6 +545,7 @@
     if (!shown(full)) { full.style.transform = full.style.transition = ""; return; }
     clearTimeout(calmTimer); full.classList.remove("calm");
     if (swiped) full.hidden = true; else { flyCover(false); conceal(full, OUT.fade, 260); }
+    syncAmbient();
     full.style.transform = full.style.transition = "";
     setInert(false);
     document.documentElement.style.overflow = "";
@@ -647,6 +661,16 @@
     if (root.getPropertyValue("--full-c") !== fc) root.setProperty("--full-c", fc);
     veil = +v;
     themeColor();
+    try { localStorage.setItem("lz.paint", JSON.stringify({ "--cover": cov, "--veil-a": v, "--full-c": fc })); } catch {}
+    preloadOff();
+  }
+  // 只执行一次：先强制算一次样式，让启动时的颜色在“无过渡”下生效，两帧后再打开过渡
+  let preloadDone = false;
+  function preloadOff() {
+    if (preloadDone) return;
+    preloadDone = true;
+    getComputedStyle(document.documentElement).backgroundColor;
+    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("preload")));
   }
   darkMQ.addEventListener("change", applyCover);
   // 快速跨专辑切歌时，只有最后那张的取色结果生效
@@ -659,11 +683,27 @@
       coverRGB = c; applyCover();
     });
     const next = amb[ambI ^ 1];
-    if (amb[ambI].getAttribute("src") === src) return;
-    next.onload = () => { if (next.getAttribute("src") !== src) return; next.classList.add("on"); amb[ambI].classList.remove("on"); ambI ^= 1; };
+    // 要的这张已经在显示：取消另一张还没下完的切换（刷新时先恢复了正在放的那首，紧接着专辑页又要换回这张，
+    // 不取消的话那张下完会把背景盖掉，颜色就和页面对不上了）
+    if (amb[ambI].getAttribute("src") === src) { next.onload = null; return; }
+    next.onload = () => {
+      if (next.getAttribute("src") !== src) return;
+      const first = !amb[ambI].classList.contains("on");   // 刷新后的第一张：直接出现，不淡入
+      if (first) next.style.transition = "none";
+      next.classList.add("on"); amb[ambI].classList.remove("on"); ambI ^= 1;
+      if (first) { getComputedStyle(next).opacity; requestAnimationFrame(() => requestAnimationFrame(() => { next.style.transition = ""; })); }   // 先让“直接出现”生效，再恢复过渡
+      try { localStorage.setItem("lz.amb", src); } catch {}   // 下次刷新时 boot.js 先把这张放上
+    };
     next.src = src;
   }
-  ambient(L.album("2014-1701") || data.albums[0]);
+  // 刷新时不再先放一张默认封面：那样页面会先变成它的颜色、再淡到正在放的那首（看着像闪一下）
+  // 页面取色跟着“正在看的”走：专辑页用这张专辑的封面，其他页和全屏用正在放的那首
+  function syncAmbient() {
+    const viewing = page === "album" && !shown(full) && L.album(pageArg);
+    const playing = L.current() && L.album(L.current().albumId);
+    const a = viewing || playing || L.album("2014-1701") || data.albums[0];   // 什么都没放时用《1701》
+    if (a) ambient(a);
+  }
 
   // 同一张唱片里切歌时图片地址不变：不重新赋值，避免图片重新加载、闪一下
   const setSrc = (img, url) => { if (img.getAttribute("src") !== url) img.src = url; };
@@ -683,7 +723,7 @@
     setSrc($(".full-thumb"), a.cover);
     $(".full-title").textContent = t.title;
     $(".full-sub").textContent = `李志 —《${a.title}》· ${a.year}`;
-    ambient(a);
+    syncAmbient();
     syncLike();
     for (const list of [$(".lyr"), $(".full-lyr")]) freeScroll(list, false);
     $$(".row[data-key]").forEach((r) => {
@@ -770,7 +810,6 @@
   L.on("index", () => {
     if (page === "search") return renderResults();
     $$(".fl[data-fl]").forEach((el) => { const t = L.track(el.closest("[data-key]").dataset.key); if (t) el.textContent = flText(t, el.dataset.fl === "cover"); });
-    const q = $("#todayQ"); if (q) q.textContent = L.firstLine(q.dataset.key) || q.textContent;
   });
 
   // ---------- 歌词 ----------
@@ -905,11 +944,27 @@
 
   // ---------- 启动 ----------
   L.sync();
+  L.loadCached();   // 上次的曲目清单：首屏就有“今天这首”、最近听过、曲目，不等网络
+  // 内容区的图片加载好（或失败）才显示，配合 CSS 慢慢浮现
+  const imgDone = (e) => { if (e.target.tagName === "IMG") e.target.classList.add("ok"); };
+  view.addEventListener("load", imgDone, true);
+  view.addEventListener("error", imgDone, true);
   route();
-  async function boot() {
+  booted = true;
+  reveal1st();
+  // 首屏：等第一次渲染完、看得见的封面解码好（最多 0.4 秒）再一起显示，不先露出空壳、灰块再逐张冒出来
+  function reveal1st() {
+    const vh = innerHeight, imgs = $$("img", view).filter((i) => { const r = i.getBoundingClientRect(); return r.bottom > 0 && r.top < vh; });
+    const root = document.documentElement;
+    const show = () => { root.classList.add("revealing"); root.classList.remove("booting"); setTimeout(() => root.classList.remove("revealing"), 2500); };
+    Promise.race([Promise.all(imgs.map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 400))]).then(show);
+  }
+  // 启动阶段结束再打开过渡（见 boot.js）：等这次的封面色算出来、直接画上以后（applyCover 里调用），最多等 1 秒
+  setTimeout(() => preloadOff(), 1000);
+  async function boot(retry) {
     $(".banner").hidden = true;
     loadFailed = false;
-    if (!L.ready) rerender();
+    if (retry && !L.ready) rerender();   // 重试时先换回占位；第一次启动 route() 刚画过同样的内容，不再重画一遍
     try { await L.load(); }
     catch (e) { loadFailed = true; $(".banner").hidden = false; rerender(); return; }
     rerender();

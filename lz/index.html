@@ -16,6 +16,7 @@
 <body>
 <!-- 底下一层：当前封面放大、模糊，给玻璃透出颜色 -->
 <div class="ambient" aria-hidden="true"><img alt=""><img alt=""></div>
+<script src="/boot.js"></script>
 
 <aside class="side glass" aria-label="导航">
  <div class="side-in">
@@ -51,7 +52,6 @@
       <button role="tab" id="tab-queue" data-tab="queue" aria-controls="pane-queue" aria-selected="false" tabindex="-1">接下来</button>
       <i class="seg-thumb" aria-hidden="true"></i>
     </div>
-    <button class="ib sm panel-x" data-act="closepanel" aria-label="关闭歌词与队列" title="关闭（Esc）"></button>
   </div>
   <ol class="lyr" id="pane-lyrics" role="tabpanel" aria-labelledby="tab-lyrics"></ol>
   <div class="que" id="pane-queue" role="tabpanel" aria-labelledby="tab-queue" hidden></div>

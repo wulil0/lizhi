@@ -9,13 +9,13 @@
   --ink: #1d1d1f;
   --ink-2: #4c4c53;             /* 次要文字：叠在封面色和玻璃上也 ≥ 4.5:1 */
   --mute: rgb(29 29 31 / .44);  /* 没唱到的歌词 */
-  --bar: rgb(250 250 252 / .74);  /* 导航、播放条、标签栏：比一般玻璃更稳的底，不随封面大幅变色 */
+  --bar: rgb(250 250 252 / .58);  /* 导航、播放条、标签栏：比一般玻璃更稳的底，不随封面大幅变色 */
   --fill: rgb(118 118 128 / .12);
   --fill-2: rgb(118 118 128 / .2);
   --accent: #e5322d;            /* 李志那枚红章 */
   --accent-ink: #fff;
-  --glass: rgb(255 255 255 / .56);
-  --glass-strong: rgb(250 250 252 / .82);
+  --glass: rgb(255 255 255 / .4);
+  --glass-strong: rgb(250 250 252 / .68);
   --edge: rgb(255 255 255 / .95);   /* 顶边高光 */
   --rim: rgb(255 255 255 / .55);    /* 一圈亮边 */
   --shade: rgb(0 0 0 / .10);
@@ -37,12 +37,12 @@
     --ink: #f5f5f7;
     --ink-2: #b9b9c1;
     --mute: rgb(245 245 247 / .46);
-    --bar: rgb(30 30 34 / .74);
+    --bar: rgb(30 30 34 / .58);
     --fill: rgb(118 118 128 / .24);
     --fill-2: rgb(118 118 128 / .36);
     --accent: #ff453a;
-    --glass: rgb(36 36 40 / .55);
-    --glass-strong: rgb(44 44 48 / .86);
+    --glass: rgb(36 36 40 / .4);
+    --glass-strong: rgb(44 44 48 / .72);
     --edge: rgb(255 255 255 / .28);
     --rim: rgb(255 255 255 / .12);
     --shade: rgb(0 0 0 / .4);
@@ -148,13 +148,15 @@ body.collapsed .find { order: 2; flex: none; width: 260px; border-radius: 999px;
 /* 其他部分跟着侧栏让位，用同一条曲线 */
 .player, .panel { transition: padding var(--morph) var(--spring), left var(--morph) var(--spring), top var(--morph) var(--spring); }
 /* 内容区的边距不过渡（否则每一帧都重排、卡片会抖），由 app.js 的 magicMove 让内容滑到新位置 */
-body.collapsed #view { padding-left: 40px; padding-top: calc(var(--top-h) + var(--gap) + 36px); }
+body.collapsed #view { padding-left: var(--view-pad); padding-top: calc(var(--top-h) + var(--gap) + var(--view-pad)); }
 body.collapsed .player { left: var(--gap); }
 body.collapsed .panel { top: calc(var(--top-h) + var(--gap) * 2); }
 
 /* ---------- 内容区（整页滚动，从玻璃下面穿过） ---------- */
-#view { padding: 36px 40px calc(var(--player-h) + 64px + var(--safe-b)) calc(var(--side-w) + var(--gap) * 2 + 32px); outline: none; min-height: 100vh; }
-body.panel-open #view { padding-right: calc(var(--panel-w) + var(--gap) * 2 + 24px); }
+/* 内容四边留白一样宽（--view-pad；别叫 --edge，那是玻璃顶边高光的颜色）：上下左右分别从窗口边、顶栏、播放条、侧栏量起 */
+#view { --view-pad: 40px; padding: var(--view-pad) var(--view-pad) calc(var(--player-h) + var(--gap) + var(--view-pad) + var(--safe-b)) calc(var(--side-w) + var(--gap) + var(--view-pad)); outline: none; min-height: 100vh; }
+#view > :first-child, #view > .sr:first-child + * { margin-top: 0; }   /* 首页第一个是只给读屏的标题，跳过它 */
+/* 歌词 / 队列面板悬浮在内容上面，内容区不让位、不重排 */
 h1 { font: 700 clamp(30px, 3vw, 40px)/1.15 var(--display); letter-spacing: -.02em; }
 h2 { font: 700 22px/1.25 var(--display); letter-spacing: -.01em; margin: 44px 0 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 h2 a { font-size: 14px; font-weight: 500; color: var(--accent); }
@@ -199,12 +201,13 @@ body:not(.playing) .eq i { animation-play-state: paused; transform: scaleY(.35);
 .today img { width: 200px; height: 200px; object-fit: cover; }
 .today-text { grid-area: text; align-self: end; }
 .today .btns, .album-head .btns { grid-area: btns; align-self: start; margin-top: 0; }
-.today h2 { margin: 0 0 10px; font-size: 15px; color: var(--ink-2); font-weight: 600; }
-.today q { display: block; font: 700 clamp(22px, 2.4vw, 32px)/1.3 var(--display); quotes: none; letter-spacing: -.01em; }
+.today h2 { margin: 0 0 6px; font-size: 15px; color: var(--ink-2); font-weight: 600; }
+/* 小标签“今天这首”→ 歌名（大）→ 专辑 · 年份，三行和左边封面上下居中对齐 */
+.today-title { display: block; font: 700 clamp(24px, 2.4vw, 32px)/1.25 var(--display); letter-spacing: -.01em; }
 .today p { color: var(--ink-2); margin-top: 8px; }
 .today-tint { position: absolute; inset: 0; z-index: -1; background: var(--tint, transparent); opacity: .22; }
 /* 浅色下“今天这首”用更白的玻璃，封面色只留一点 */
-@media (prefers-color-scheme: light) { .today.glass { background: rgb(255 255 255 / .62); } .today .today-tint { opacity: .08; } }
+@media (prefers-color-scheme: light) { .today.glass { background: rgb(255 255 255 / .46); } .today .today-tint { opacity: .08; } }
 
 /* 专辑页 */
 .album-head { position: relative; display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-areas: "art text" "art btns"; grid-template-rows: 1fr auto; column-gap: 32px; row-gap: 20px; padding: 24px; border-radius: calc(var(--r) + 4px); overflow: hidden; }
@@ -324,9 +327,8 @@ body.buffering .prog .t0::after { content: "…"; }
 
 /* ---------- 右侧歌词 / 队列面板 ---------- */
 .panel { position: fixed; z-index: 5; top: var(--gap); right: var(--gap); bottom: calc(var(--player-h) + var(--gap) * 2 + var(--safe-b)); width: var(--panel-w); border-radius: var(--r); display: grid; grid-template-rows: auto 1fr; overflow: hidden; animation: slide var(--t3) var(--spring); }
-.panel-head { display: flex; align-items: center; gap: 6px; margin: 14px 10px 6px 14px; }
+.panel-head { display: flex; align-items: center; gap: 6px; margin: 14px 14px 6px; }
 .seg { position: relative; flex: 1; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: var(--fill); }
-.ib.panel-x { flex: none; width: 44px; height: 44px; }
 /* 抽屉背后的遮罩：只在 1180px 以下出现，点它关闭；播放条在它上面，照样能用 */
 .scrim { position: fixed; inset: 0; z-index: 5; background: rgb(0 0 0 / .28); animation: fade var(--t2) ease; }
 @media (min-width: 1181px) { .scrim { display: none !important; } }
@@ -465,13 +467,22 @@ body:not(.playing) .full-cover { transform: scale(.86); }
 @keyframes pop { from { scale: .96; opacity: 0; } to { scale: 1; opacity: 1; } }
 @keyframes drift { from { transform: scale(1.15) translate(-2%, -1%); } to { transform: scale(1.25) translate(2%, 2%); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* 刷新后的启动阶段（boot.js 加、app.js 去掉）：颜色、侧栏等直接到位，不播过渡 */
+html.preload, html.preload *, html.preload *::before, html.preload *::after { transition: none !important; }
+/* 首屏渲染完之前只露出背景色和模糊封面：不先画出空的顶栏、播放条和内容区 */
+html.booting body > :not(.ambient, .toast) { opacity: 0; animation: reveal 2.4s 2s ease both; }   /* 脚本出错时 2 秒后照样淡入 */
+/* 准备好以后整页慢慢淡入（app.js 的 reveal1st 加上、播完去掉）。用动画不用过渡：启动阶段的过渡都被 .preload 关掉了 */
+html.revealing body > :not(.ambient, .toast) { animation: reveal 2.4s cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
+/* 首屏之后才加载完的封面：慢慢浮现，不一下子冒出来 */
+#view img { transition: opacity 1.5s ease; }
+#view img:not(.ok) { opacity: 0; }
 
 /* ---------- 平板（1180px 以下）：歌词 / 队列是盖在内容上的抽屉，有遮罩和关闭键 ---------- */
 @media (max-width: 1180px) {
   :root { --side-w: 212px; --panel-w: 340px; }
   .vol, [data-act="mute"] { display: none; }
   .player { grid-template-columns: minmax(0, 1fr) minmax(260px, 1.3fr) auto; }
-  body.panel-open #view { padding-right: 40px; }
   .panel { max-width: calc(100vw - var(--gap) * 2); box-shadow: inset 0 1px 0 var(--edge), inset 0 0 0 1px var(--rim), 0 20px 60px rgb(0 0 0 / .3); }
 }
 /* ---------- 手机：侧栏换成浮动的玻璃标签栏，播放条缩成迷你播放器浮在它上面 ---------- */
@@ -524,10 +535,10 @@ body:not(.playing) .full-cover { transform: scale(.86); }
   .album-head .meta { font-size: 13px; margin-top: 2px; }
   .today { grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: "art text" "btns btns"; grid-template-rows: auto auto; column-gap: 16px; row-gap: 14px; padding: 14px; margin-top: 22px; }
   .today img, .today .art.ph { width: 96px; height: 96px; }
-  .today .art { border-radius: 12px; align-self: start; }
+  .today .art { border-radius: 12px; align-self: center; }
   .today-text { align-self: center; }
-  .today h2 { font-size: 13px; margin-bottom: 4px; }
-  .today q { font-size: 19px; }
+  .today h2 { font-size: 13px; margin-bottom: 3px; }
+  .today-title { font-size: 21px; line-height: 1.25; }
   .today p { font-size: 13px; margin-top: 4px; }
   .album-head .btns, .today .btns { gap: 10px; flex-wrap: nowrap; }
   .album-head .btn, .today .btn { flex: 1; justify-content: center; height: 44px; padding: 0 12px; font-size: 15px; gap: 6px; }
