@@ -166,10 +166,11 @@ h2 a { font-size: 14px; font-weight: 500; color: var(--accent); }
 .link:hover { text-decoration-thickness: 2px; }
 
 /* 封面墙 */
-.sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 24px 18px; }
+/* 每张至少 156px，窄了就少放几张；宽屏一行最多 7 张 */
+.sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(156px, calc((100% - 18px * 6) / 7)), 1fr)); gap: 24px 18px; }
 .frame { position: relative; min-width: 0; container-type: inline-size; }
 .frame .art { position: relative; display: block; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 18px var(--shade); transition: transform var(--t2) var(--spring), box-shadow var(--t2); }
-.frame .art img { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--fill); }
+.frame .art img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; background: var(--fill); }
 .frame:hover .art { transform: translateY(-4px); box-shadow: 0 14px 28px var(--shade); }
 .frame b { display: block; font-size: 14px; font-weight: 600; margin-top: 9px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .frame span.sub { font-size: 13px; color: var(--ink-2); }
@@ -198,6 +199,8 @@ body:not(.playing) .eq i { animation-play-state: paused; transform: scaleY(.35);
 .today q { display: block; font: 700 clamp(22px, 2.4vw, 32px)/1.3 var(--display); quotes: none; letter-spacing: -.01em; }
 .today p { color: var(--ink-2); margin-top: 8px; }
 .today-tint { position: absolute; inset: 0; z-index: -1; background: var(--tint, transparent); opacity: .22; }
+/* 浅色下“今天这首”用更白的玻璃，封面色只留一点 */
+@media (prefers-color-scheme: light) { .today.glass { background: rgb(255 255 255 / .62); } .today .today-tint { opacity: .08; } }
 
 /* 专辑页 */
 .album-head { position: relative; display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-areas: "art text" "art btns"; grid-template-rows: 1fr auto; column-gap: 32px; row-gap: 20px; padding: 24px; border-radius: calc(var(--r) + 4px); overflow: hidden; }
