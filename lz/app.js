@@ -20,6 +20,57 @@
   const ACT_ICON = { shuffle: I.shuffle, prev: I.prev, next: I.next, toggle: I.play, repeat: I.repeat, lyrics: I.lyrics, queue: I.queue, mute: I.volume, like: I.heart(false), mode: I.lyrics, fullqueue: I.queue, closepanel: I.close };
   $$("[data-act]").forEach((b) => { if (ACT_ICON[b.dataset.act]) b.innerHTML = ACT_ICON[b.dataset.act]; });
 
+  // ---------- 神奇移动（FLIP） ----------
+  // 侧栏、面板让位时内容区的边距一次到位（只重排一次），再让看得见的块从旧位置平移、缩放回新位置；
+  // 不再让边距逐帧过渡，那样唱片墙每一帧都重排，卡片看着在抖。动画中途再触发时从当前画面位置接着走
+  const MOVE = "#view h1, #view h2, #view .today, #view .today > .art, #view .today-text, #view .today .btns, #view .sheet > *, #view .row, #view .album-head > *";
+  const SPRING = "cubic-bezier(.32, .72, 0, 1)";   // 和 style.css 的 --spring 一致
+  const MOVE_EASE = { duration: 560, easing: SPRING, id: "move" };
+  function magicMove(change) {
+    if (reduced.matches) return change();
+    const els = $$(MOVE).filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.bottom > -80 && r.top < innerHeight + 80; });
+    const before = new Map(els.map((el) => [el, el.getBoundingClientRect()]));
+    els.forEach((el) => el.getAnimations().forEach((a) => a.id === "move" && a.cancel()));
+    change();
+    const delta = new Map();
+    for (const el of els) {
+      const a = before.get(el), b = el.getBoundingClientRect();
+      if (b.width) delta.set(el, { x: a.left - b.left, y: a.top - b.top, s: el.parentElement.classList.contains("sheet") ? a.width / b.width : 1 });
+    }
+    for (const [el, d] of delta) {
+      const p = delta.get(el.parentElement.closest(MOVE));   // 父块自己也在移动时，子块只补差值
+      const x = d.x - (p ? p.x : 0), y = d.y - (p ? p.y : 0);
+      if (Math.abs(x) < 1 && Math.abs(y) < 1 && Math.abs(d.s - 1) < .005) continue;
+      el.animate([{ transform: `translate(${x}px, ${y}px) scale(${d.s})`, transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }], MOVE_EASE);
+    }
+  }
+
+  // ---------- 弹层退场 ----------
+  // 面板、遮罩、菜单、全屏收起时先播退场动画再隐藏；退场期间不可点、不可聚焦，中途又打开就直接取消退场。
+  // “开着”一律用 shown() 判断：退场中算已经关了
+  const OUT = {
+    fade: [{ opacity: 1 }, { opacity: 0 }],
+    slide: [{ opacity: 1 }, { opacity: 0, transform: "translateX(16px)" }],
+    pop: [{ opacity: 1 }, { opacity: 0, scale: .96 }],
+  };
+  const shown = (el) => !el.hidden && !el._leave;
+  function conceal(el, frames, ms = 220) {
+    if (!shown(el)) return;
+    if (reduced.matches) { el.hidden = true; return; }
+    el.classList.add("leaving"); el.inert = true;
+    const a = el._leave = el.animate(frames, { duration: ms, easing: "ease", fill: "forwards" });
+    a.onfinish = () => { el._leave = null; el.classList.remove("leaving"); el.inert = false; el.hidden = true; a.cancel(); };
+  }
+  function reveal(el) {
+    if (el._leave) { el._leave.onfinish = null; el._leave.cancel(); el._leave = null; el.classList.remove("leaving"); el.inert = false; }
+    el.hidden = false;
+  }
+  // 换页：新页面的几块内容依次轻轻浮上来
+  function enterPage() {
+    if (reduced.matches) return;
+    [...view.children].slice(0, 8).forEach((el, i) => el.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: i * 35, easing: SPRING, fill: "backwards" }));
+  }
+
   // ---------- 侧栏收起成顶栏 ----------
   // 顺序：里面的内容淡出 → 外框变形（位置、尺寸、圆角，0.56 秒）→ 快到终点时内容按新布局淡入。
   // 目标状态记在 want 里，连续点击、按 \ 时取消上一轮定时器，按最新的目标走
@@ -29,7 +80,7 @@
     want = on;
     morphTimers.forEach(clearTimeout); morphTimers = [];
     const apply = () => {
-      body.classList.toggle("collapsed", on);
+      if (animate) magicMove(() => body.classList.toggle("collapsed", on)); else body.classList.toggle("collapsed", on);
       tog.innerHTML = I.sidebar;
       tog.setAttribute("aria-expanded", !on);
       tog.setAttribute("aria-label", on ? "展开侧栏" : "收起侧栏");
@@ -203,6 +254,7 @@
     if (next === "search" && page === "search") { pageArg = arg; return syncSearch(); }
     page = next; pageArg = arg;
     render();
+    enterPage();
     scrollTo(0, 0);
     view.focus({ preventScroll: true });
   }
@@ -323,9 +375,9 @@
   }
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      if (!menu.hidden) return hideMenu(true);
-      if (!full.hidden) return closeFull();
-      if (!panel.hidden && drawerMQ.matches) return closePanel();
+      if (shown(menu)) return hideMenu(true);
+      if (shown(full)) return closeFull();
+      if (shown(panel) && drawerMQ.matches) return closePanel();
     }
     const typing = e.target.closest("input, textarea, [contenteditable]");
     if (e.key === "\\" && !typing && wideMQ.matches) tog.click();
@@ -340,9 +392,9 @@
     else if (a === "repeat") { L.cycleRepeat(); toast({ off: "不循环", all: "列表循环", one: "单曲循环" }[L.repeat]); }
     else if (a === "mute") { if (L.volume > 0) { lastVol = L.volume; L.setVolume(0); } else L.setVolume(lastVol || 0.8); }
     else if (a === "like") { const c = L.current(); if (c) { L.toggleLike(c.key); toast(L.liked(c.key) ? "已加到喜欢的歌" : "已从喜欢的歌移除"); } }
-    else if (a === "lyrics" || a === "queue") { !panel.hidden && panel.dataset.tab === a ? closePanel() : openPanel(a, el); }
+    else if (a === "lyrics" || a === "queue") { shown(panel) && panel.dataset.tab === a ? closePanel() : openPanel(a, el); }
     else if (a === "closepanel") closePanel();
-    else if (a === "full") full.hidden ? openFull(el) : closeFull();
+    else if (a === "full") shown(full) ? closeFull() : openFull(el);
     else if (a === "mode") setMode(full.dataset.mode === "lyrics" ? "art" : "lyrics");
     else if (a === "fullqueue") { const opener = fullOpener; closeFull({ keepHistory: true, noFocus: true }); openPanel("queue", opener); }
     else if (a === "backnow") { const list = el.closest(".panel, .full").querySelector(".lyr, .full-lyr"); freeScroll(list, false); centerLine(); }
@@ -360,8 +412,8 @@
   function dropModal() { if (history.state && history.state.lz) history.back(); }
   addEventListener("popstate", () => {
     const k = history.state && history.state.lz;
-    if (!full.hidden && k !== "full") closeFull({ fromPop: true });
-    if (!panel.hidden && drawerMQ.matches && k !== "panel") closePanel({ fromPop: true });
+    if (shown(full) && k !== "full") closeFull({ fromPop: true });
+    if (shown(panel) && drawerMQ.matches && k !== "panel") closePanel({ fromPop: true });
   });
   const focusable = (el) => el && document.contains(el) && el.getClientRects().length && !el.closest("[inert], [hidden]");
 
@@ -369,12 +421,11 @@
   let panelOpener = null;
   function openPanel(tab, opener) {
     panelOpener = opener || document.activeElement;
-    const wasHidden = panel.hidden;
-    panel.hidden = false;
-    body.classList.add("panel-open");
+    const wasHidden = !shown(panel);
+    magicMove(() => { reveal(panel); body.classList.add("panel-open"); });
     showTab(tab);
     if (drawerMQ.matches) {
-      $(".scrim").hidden = false;
+      reveal($(".scrim"));
       if (wasHidden) pushModal("panel");
       $(`[data-tab="${tab}"]`, panel).focus();
     }
@@ -382,17 +433,17 @@
   }
   // quiet：换页时收起，不动历史和焦点
   function closePanel({ fromPop, quiet } = {}) {
-    if (panel.hidden) return;
-    panel.hidden = true;
-    body.classList.remove("panel-open");
-    $(".scrim").hidden = true;
+    if (!shown(panel)) return;
+    if (quiet) { panel.hidden = true; body.classList.remove("panel-open"); }
+    else magicMove(() => { body.classList.remove("panel-open"); conceal(panel, OUT.slide, 260); });
+    conceal($(".scrim"), OUT.fade);
     syncPanelBtns();
     if (quiet) return;
     if (!fromPop && history.state?.lz === "panel") dropModal();
     if (focusable(panelOpener)) panelOpener.focus();
     panelOpener = null;
   }
-  drawerMQ.addEventListener("change", () => { $(".scrim").hidden = panel.hidden || !drawerMQ.matches; });
+  drawerMQ.addEventListener("change", () => { $(".scrim").hidden = !shown(panel) || !drawerMQ.matches; });
   function showTab(tab, focus) {
     panel.dataset.tab = tab;
     $$(".seg button").forEach((b) => { const on = b.dataset.tab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
@@ -410,8 +461,8 @@
     showTab(panel.dataset.tab === "lyrics" ? "queue" : "lyrics", true);
   });
   function syncPanelBtns() {
-    $('.tools [data-act="lyrics"]').setAttribute("aria-pressed", !panel.hidden && panel.dataset.tab === "lyrics");
-    $('.tools [data-act="queue"]').setAttribute("aria-pressed", !panel.hidden && panel.dataset.tab === "queue");
+    $('.tools [data-act="lyrics"]').setAttribute("aria-pressed", shown(panel) && panel.dataset.tab === "lyrics");
+    $('.tools [data-act="queue"]').setAttribute("aria-pressed", shown(panel) && panel.dataset.tab === "queue");
   }
 
   // ---------- 全屏正在播放（模态：背后的页面 inert，焦点留在里面） ----------
@@ -419,11 +470,11 @@
   function setInert(on) { for (const el of body.children) if (el !== full && el.tagName !== "SCRIPT" && !el.classList.contains("toast")) el.inert = on; }
   function openFull(opener) {
     if (!L.current()) return toast("先放一首歌");
-    if (!full.hidden) return;
+    if (shown(full)) return;
     fullOpener = opener || document.activeElement;
     clearTimeout(swipeTimer);
     full.style.transform = full.style.transition = "";
-    full.hidden = false;
+    reveal(full);
     setInert(true);
     document.documentElement.style.overflow = "hidden";
     document.documentElement.classList.add("full-on");
@@ -433,15 +484,25 @@
     // 桌面默认连歌词一起看；手机和矮的横屏默认封面模式
     setMode(wideMQ.matches && innerHeight > 600 && L.lyrics?.length ? "lyrics" : "art");
     paintTime(L.time, L.length);
+    flyCover(true);
     $(".grab").focus();
     pushModal("full");
+  }
+  // 神奇移动：全屏的封面从播放条上的小封面放大出来，收起时缩回去（下拉关闭时照旧整片滑下）
+  function flyCover(opening) {
+    const a = $(".np-cover"), b = $(".full-art");
+    if (reduced.matches || !a.offsetWidth || !b.offsetWidth) return;
+    const r = a.getBoundingClientRect(), t = b.getBoundingClientRect();
+    const k = [{ transform: `translate(${r.left - t.left}px, ${r.top - t.top}px) scale(${r.width / t.width})`, transformOrigin: "0 0", opacity: .4 }, { transform: "none", transformOrigin: "0 0", opacity: 1 }];
+    b.animate(opening ? k : k.reverse(), { duration: opening ? 560 : 260, easing: SPRING, fill: opening ? "none" : "forwards" }).onfinish = (e) => { if (!opening) e.target.cancel(); };
   }
   // 可以重复调用：已经关了就只清理残留的位移和定时器
   function closeFull({ fromPop, keepHistory, noFocus } = {}) {
     clearTimeout(swipeTimer);
+    const swiped = full.style.transform.includes("100%");   // 已经整片滑下去了，直接隐藏
+    if (!shown(full)) { full.style.transform = full.style.transition = ""; return; }
+    if (swiped) full.hidden = true; else { flyCover(false); conceal(full, OUT.fade, 260); }
     full.style.transform = full.style.transition = "";
-    if (full.hidden) return;
-    full.hidden = true;
     setInert(false);
     document.documentElement.style.overflow = "";
     document.documentElement.classList.remove("full-on");
@@ -467,7 +528,7 @@
     menuOpener = btn;
     menu.innerHTML = `<button role="menuitem" data-m="next">下一首播放</button><button role="menuitem" data-m="queue">加到队列末尾</button><button role="menuitem" data-m="like">${L.liked(key) ? "取消喜欢" : "喜欢"}</button><button role="menuitem" data-m="album">去《${esc(L.album(t.albumId).title)}》</button>`;
     menu.setAttribute("aria-label", `《${t.title}》`);
-    menu.hidden = false;
+    reveal(menu);
     btn.setAttribute("aria-expanded", "true");
     const r = btn.getBoundingClientRect();
     menu.style.left = Math.max(8, Math.min(r.right - 196, innerWidth - 204)) + "px";
@@ -489,8 +550,8 @@
     else if (e.key === "Tab") hideMenu(false);
   });
   function hideMenu(restore) {
-    if (menu.hidden) return;
-    menu.hidden = true;
+    if (!shown(menu)) return;
+    conceal(menu, OUT.pop, 150);
     menuOpener?.setAttribute("aria-expanded", "false");
     if (restore && focusable(menuOpener)) menuOpener.focus();
     menuOpener = null;
@@ -504,24 +565,45 @@
   const amb = $$(".ambient img");
   let ambI = 0, ambId = null;
   // 页面底色和 theme-color 也跟着封面走：iOS Safari 用它们给状态栏和底部工具栏上色，固定的深灰会在上下各露出一条
-  let coverRGB = null;
+  let coverRGB = null, veil = null;
   const darkMQ = matchMedia("(prefers-color-scheme: dark)");
+  const theme = () => (darkMQ.matches ? { bg: [17, 17, 19], ink2: [185, 185, 193], op: 0.42, min: 0.3 } : { bg: [242, 242, 244], ink2: [76, 76, 83], op: 0.55, min: 0.45 });
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const mixRGB = (c, bg, k) => [c.r, c.g, c.b].map((x, i) => x * k + bg[i] * (1 - k));
+  // 氛围色上那层底色的浓度：从主题的默认值往上加，直到次要文字（年份、类型这些小字）对比度 ≥ 4.8。
+  // 很深的封面在浅色主题、很浅的封面在深色主题下会自动盖厚一点，背景始终和主题的明暗一致
+  function veilFor(c) {
+    const t = theme();
+    for (let v = t.min; v < 0.9; v += 0.05) if (contrast(t.ink2, mixRGB(c, t.bg, t.op * (1 - v))) >= 4.8) return +v.toFixed(2);
+    return 0.9;
+  }
   function themeColor() {
     const c = coverRGB || { r: 34, g: 34, b: 34 };
-    // 和 style.css 里 html 的底色同一个算法：平时封面色按 --amb-op 混进 --bg，全屏时封面色压暗一半
-    const [bg, k] = darkMQ.matches ? [[17, 17, 19], 0.42] : [[242, 242, 244], 0.55];
-    const rgb = [c.r, c.g, c.b];
-    const v = !full.hidden ? rgb.map((x) => x * 0.5) : rgb.map((x, i) => x * k + bg[i] * (1 - k));
-    $$('meta[name="theme-color"]').forEach((m) => (m.content = `rgb(${v.map(Math.round).join(",")})`));
+    const t = theme();
+    // 和 style.css 里 html 的底色同一个算法：封面色按 --amb-op ×（1 − --veil-a）混进 --bg；全屏时封面色压暗一半
+    const v = shown(full) ? [c.r, c.g, c.b].map((x) => x * 0.5) : mixRGB(c, t.bg, t.op * (1 - (veil ?? t.min)));
+    const content = `rgb(${v.map(Math.round).join(",")})`;
+    $$('meta[name="theme-color"]').forEach((m) => { if (m.content !== content) m.content = content; });
   }
-  darkMQ.addEventListener("change", themeColor);
+  // 只在值真的变了时才写根元素的变量：同一张唱片里切歌不触发整页样式重算（玻璃层会跟着重绘、看着像在抖）
+  function applyCover() {
+    if (!coverRGB) return;
+    const root = document.documentElement.style, cov = L.rgb(coverRGB), v = String(veilFor(coverRGB));
+    if (root.getPropertyValue("--cover") !== cov) root.setProperty("--cover", cov);
+    if (root.getPropertyValue("--veil-a") !== v) root.setProperty("--veil-a", v);
+    veil = +v;
+    themeColor();
+  }
+  darkMQ.addEventListener("change", applyCover);
   // 快速跨专辑切歌时，只有最后那张的取色结果生效
   function ambient(a) {
     const src = a.cover;
+    if (ambId === a.id) return;          // 同一张唱片：什么都不用动
     ambId = a.id;
     L.color(a.id).then((c) => {
       if (ambId !== a.id) return;
-      coverRGB = c; document.documentElement.style.setProperty("--cover", L.rgb(c)); themeColor();
+      coverRGB = c; applyCover();
     });
     const next = amb[ambI ^ 1];
     if (amb[ambI].getAttribute("src") === src) return;
@@ -530,17 +612,20 @@
   }
   ambient(L.album("2014-1701") || data.albums[0]);
 
+  // 同一张唱片里切歌时图片地址不变：不重新赋值，避免图片重新加载、闪一下
+  const setSrc = (img, url) => { if (img.getAttribute("src") !== url) img.src = url; };
+
   // ---------- 播放状态 → 界面 ----------
   L.on("track", (t) => {
     const a = L.album(t.albumId);
-    $(".np-cover img").src = a.cover;
+    setSrc($(".np-cover img"), a.cover);
     $(".np-title").textContent = t.title;
     $(".np-sub").textContent = `李志 —《${a.title}》`;
     $(".np").setAttribute("aria-label", `打开正在播放：${t.title}`);
-    if (!full.hidden) $(".full-cover").src = a.coverLarge;
+    if (!full.hidden) setSrc($(".full-cover"), a.coverLarge);
     $(".full-cover").alt = `《${a.title}》封面`;
-    $(".full-bg img").src = a.cover;
-    $(".full-thumb").src = a.cover;
+    setSrc($(".full-bg img"), a.cover);
+    setSrc($(".full-thumb"), a.cover);
     $(".full-title").textContent = t.title;
     $(".full-sub").textContent = `李志 —《${a.title}》· ${a.year}`;
     ambient(a);
