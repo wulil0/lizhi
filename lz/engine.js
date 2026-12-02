@@ -118,7 +118,9 @@
   function getLyrics(t) {
     if (!t.lyrics) return Promise.resolve([]);
     if (!lrcCache.has(t.key)) {
-      const p = fetch(t.lyrics).then((r) => (r.ok ? r.text() : Promise.reject(new Error("歌词 HTTP " + r.status)))).then((txt) => LizhiLRC.parseLRC(txt));
+      // 8 秒超时：手机切后台、网络卡住时请求可能一直没有结果，页面就永远停在“歌词加载中”
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 8000);
+      const p = fetch(t.lyrics, { signal: ctrl.signal }).then((r) => (r.ok ? r.text() : Promise.reject(new Error("歌词 HTTP " + r.status)))).then((txt) => LizhiLRC.parseLRC(txt)).finally(() => clearTimeout(timer));
       p.catch(() => lrcCache.delete(t.key));
       lrcCache.set(t.key, p);
     }
@@ -182,14 +184,29 @@
     loadLyrics(t, my);
     if (autoplay) return attach(t, my, 0);
   }
-  function loadLyrics(t, my) {
+  let lyricsWaiting = false;   // 当前这首的歌词还没到
+  function loadLyrics(t, my, retry = 0) {
+    lyricsWaiting = true;
     getLyrics(t).then((ls) => {
       if (my !== seq) return;
+      lyricsWaiting = false;
       lyrics = ls;
       line = LizhiLRC.lineAt(ls, hasSrc() ? audio.currentTime : pendingSeek);
       emit("lyrics", ls); emit("line", line);
-    }).catch(() => { if (my === seq) emit("lyrics", false); });
+    }).catch(() => {
+      if (my !== seq || !lyricsWaiting) return;   // 另一次请求已经拿到了
+      if (retry < 2) return void setTimeout(() => { if (my === seq) loadLyrics(t, my, retry + 1); }, 1500 * (retry + 1));   // 自动再试两次
+      lyricsWaiting = false;
+      emit("lyrics", false);
+    });
   }
+  // 从后台切回来时歌词还没到：不等超时，马上重新拉
+  document.addEventListener("visibilitychange", () => {
+    const t = current();
+    if (document.hidden || !lyricsWaiting || !t) return;
+    lrcCache.delete(t.key);
+    loadLyrics(t, seq);
+  });
 
   // 签名并播放第 i 个音源
   async function attach(t, my, i) {

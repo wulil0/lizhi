@@ -450,6 +450,7 @@ body:not(.playing) .full-cover { transform: scale(.86); }
 .full-lyr { list-style: none; height: 86vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y; padding: 19vh 0 66vh; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 12%, #000 78%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 78%, transparent); position: relative; animation: fade .4s ease; }
 .full-lyr li { font-size: clamp(26px, 2.7vw, 40px); line-height: 1.3; margin: 0 -14px; }
 .full-lyr li > button { padding: 12px 14px; }
+.full-lyr li:is(.empty, .intro) { padding-left: 14px; padding-right: 14px; }   /* 和歌词按钮一样补回 -14px 外边距，不然第一个字左边被 overflow-x: hidden 裁掉 */
 /* 全屏歌词的质感：PingFang 最粗只到 Semibold，再加一圈细描边把字压实；没唱到的行用半透明白（不是灰），
    当前行纯白、带一点柔光。不用 filter: blur（iOS 上会发虚、出紫边） */
 .full-lyr li { color: rgb(255 255 255 / .36); -webkit-text-stroke: .45px currentColor; letter-spacing: .01em; }
