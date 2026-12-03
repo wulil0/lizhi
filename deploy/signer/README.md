@@ -1,6 +1,6 @@
 # lizhi-signer · 签名服务
 
-lizhi.wulill.bond 和 lz.wulill.bond 共用的小服务：给播放器签发华为云 OBS 的临时音频地址，转发曲目清单。两个站的 nginx 都把 `/api/` 转到 `127.0.0.1:8893`。只用 Python 标准库。
+lizhi.wulill.bond 和 lizhi.wulill.cyou 共用的小服务：给播放器签发华为云 OBS 的临时音频地址，转发曲目清单。两个站的 nginx 都把 `/api/` 转到 `127.0.0.1:8893`。只用 Python 标准库。
 
 | 文件 | 服务器上的位置 | 用途 |
 |---|---|---|

@@ -222,13 +222,13 @@ Good LCP 参考值为 2.5 秒。现场达标需以真实访客第 75 百分位�
 
 **源站核对。** 内存命中可复用结果。未命中的签名走 `rclone link`，清单冷读取走 `rclone cat`，各自最长 25 秒。Python 使用 `ThreadingHTTPServer`。现有实现未见同曲目请求合并、工作数限制或签名字典主动淘汰。使用同一后端的两个站点受同一故障域影响。未测生产峰值容量。
 
-**修复验收。** 加入有界的并发和缓存，合并相同请求，记录冷/热签名延迟。可考虑用对象存储 SDK 直接生成签名，给清单独立缓存和超时降级。在预发做同曲和多曲并发验收。 [Nginx 代理配置](../../deploy/lz.wulill.bond.nginx.conf#L51)
+**修复验收。** 加入有界的并发和缓存，合并相同请求，记录冷/热签名延迟。可考虑用对象存储 SDK 直接生成签名，给清单独立缓存和超时降级。在预发做同曲和多曲并发验收。 [Nginx 代理配置](../../deploy/lizhi.wulill.cyou.nginx.conf#L51)
 
 ### BE-02 · P2 · 可缓存的清单和敏感的签名响应共用一条缓存策略
 
 **源站及线上实测。** 签名服务给每条响应设置 `no-store`，Nginx 在代理响应上再加默认 `no-cache`，源站 TLS 回环实际得到两条。公网本次看到 `no-cache`，Cloudflare 对签名、清单和索引样本均为 `DYNAMIC`。清单无可见 ETag 或 Last-Modified，索引有 ETag 且条件请求返回 304。
 
-**修复验收。** 签名公网只发清晰的 `Cache-Control: no-store`。清单和索引按各自更新机制使用 ETag、短 TTL 或内容版本。验证 CDN 响应、跨部署更新、旧版本回退与签名响应不进入共享缓存。 [缓存配置](../../deploy/lz.wulill.bond.nginx.conf#L8)
+**修复验收。** 签名公网只发清晰的 `Cache-Control: no-store`。清单和索引按各自更新机制使用 ETag、短 TTL 或内容版本。验证 CDN 响应、跨部署更新、旧版本回退与签名响应不进入共享缓存。 [缓存配置](../../deploy/lizhi.wulill.cyou.nginx.conf#L8)
 
 ### BE-03 · P2 · 签名服务以 root 运行，健康和错误信号不足
 
@@ -240,7 +240,7 @@ Good LCP 参考值为 2.5 秒。现场达标需以真实访客第 75 百分位�
 
 **线上实测。** 请求不存在的页面、封面以及当前不存在的 `/sitemap.xml`，三者均返回 200 HTML。缺失封面请求还观察到 `max-age=14400`。这会掩盖文件缺失，污染错误缓存，并令搜索引擎把无效地址当普通页面。
 
-**修复验收。** 静态资源缺失返回相应 404，SPA 回退限定业务入口。未生成 Sitemap 时返回 404，生成后提供正确 XML。部署探针同时校验状态码与 MIME。 [Nginx 路由](../../deploy/lz.wulill.bond.nginx.conf#L38)
+**修复验收。** 静态资源缺失返回相应 404，SPA 回退限定业务入口。未生成 Sitemap 时返回 404，生成后提供正确 XML。部署探针同时校验状态码与 MIME。 [Nginx 路由](../../deploy/lizhi.wulill.cyou.nginx.conf#L38)
 
 ### BE-05 · P2 · 发布可见半套资源，回滚无法保证版本一致
 

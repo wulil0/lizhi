@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lizhi-signer：给 lizhi.wulill.bond 和 lz.wulill.bond 的播放器签发华为云 OBS 的临时音频地址。
+"""lizhi-signer：给 lizhi.wulill.bond 和 lizhi.wulill.cyou 的播放器签发华为云 OBS 的临时音频地址。
 
 服务器上的位置：/usr/local/bin/lizhi-signer.py，由 systemd 单元 lizhi-signer.service 运行（见同目录）。
 监听 127.0.0.1:8893，两个站点的 nginx 把 /api/ 转到这里。只用 Python 标准库。

@@ -4,7 +4,7 @@
 
 纯 HTML / CSS / JS，没有框架，也不需要安装依赖。源文件直接用浏览器打开就能工作；部署前用一个只依赖 Node 自带模块的脚本构建出 `dist/`。
 
-另有第二个前端 <https://lz.wulill.bond>：液态玻璃样式的在线播放器（像 Apple Music），和本站共用专辑数据、歌词和签名服务，代码在 `lz/`，说明见 [lz/README.md](lz/README.md)。
+另有第二个前端 <https://lizhi.wulill.cyou>（原 lz.wulill.bond，旧地址 301 跳到这里）：液态玻璃样式的在线播放器（像 Apple Music），和本站共用专辑数据、歌词和签名服务，代码在 `lz/`，说明见 [lz/README.md](lz/README.md)。
 
 ## 本地预览
 
@@ -40,7 +40,7 @@ python3 -m http.server 8766 --directory dist
 | `scripts/subset-font.mjs` | 新增了文字（尤其是新汉字）后，重新生成思源宋体子集（`fonts/`，联网从 Google Fonts 取子集） |
 | `scripts/make-covers.sh` | 新增或替换封面后，生成 `assets/covers/400`、`800` 下的 AVIF / WebP（需要 macOS `sips`、`cwebp`、`avifenc`） |
 | `scripts/preview-server.mjs` | 本地预览服务，把曲目清单、签名、歌词、搜索索引转发到线上站点：不带参数预览 `prototypes/`（端口 8767），`8768 dist-lz` 预览 lz 的构建结果 |
-| `scripts/build-lz.js` | 构建 lz.wulill.bond 到 `dist-lz/`（见 [lz/README.md](lz/README.md)） |
+| `scripts/build-lz.js` | 构建 lizhi.wulill.cyou 到 `dist-lz/`（见 [lz/README.md](lz/README.md)） |
 
 ## 部署
 
@@ -93,7 +93,7 @@ deploy/deploy.sh
 | `docs/` | 开发文档，索引见 [docs/README.md](docs/README.md) |
 | `tests/` | 单元测试、合成测试数据和本地测试工具，说明见 [tests/README.md](tests/README.md)；不部署 |
 | `prototypes/` | 三套参考 Apple Music、Spotify 的改版原型（可播放），说明见 [prototypes/README.md](prototypes/README.md)；不部署 |
-| `lz/` | 第二个前端 lz.wulill.bond（液态玻璃版唱片柜），说明见 [lz/README.md](lz/README.md) |
+| `lz/` | 第二个前端 lizhi.wulill.cyou（液态玻璃版唱片柜），说明见 [lz/README.md](lz/README.md) |
 | `assets/covers/` | 专辑封面，文件名 = `data.js` 里专辑的 `id` + `.jpg`（最长边 800px，作为后备）；`400/`、`800/` 下是对应宽度的 AVIF / WebP |
 | `fonts/` | 思源宋体子集（400、900 两个字重）、许可证 `OFL.txt`、子集包含的字 `chars.txt` |
 | `scripts/` | 构建与资源生成脚本（见上文“构建”） |
@@ -103,7 +103,7 @@ deploy/deploy.sh
 | `deploy/deploy.sh` | 部署脚本：同步站点到服务器 |
 | `deploy/lizhi.wulill.bond.nginx.conf` | 服务器上的 nginx 站点配置（留档） |
 | `deploy/deploy-lz.sh` | lz 的发布脚本：构建、传到新的发布目录并原子切换 `/var/www/lz`、探测线上；`--nginx` 顺带更新 nginx 配置，`--rollback` 切回上一次发布 |
-| `deploy/lz.wulill.bond.nginx.conf` | lz 的 nginx 站点配置：`/api/` 共用签名服务，`/lrc/`、搜索索引读 lizhi 站点目录，按状态码和路径区分缓存 |
+| `deploy/lizhi.wulill.cyou.nginx.conf` | lz 的 nginx 站点配置（含迁移完成后旧地址 lz.wulill.bond 的 301，由 `deploy-lz.sh --nginx` 按新域名是否接通决定装不装）：`/api/` 共用签名服务，`/lrc/`、搜索索引读 lizhi 站点目录，按状态码和路径区分缓存 |
 | `deploy/signer/` | lizhi 站和 lz 站共用的签名服务（签发 OBS 临时音频地址、转发曲目清单）的源码和 systemd 单元，说明见 [deploy/signer/README.md](deploy/signer/README.md) |
 | `deploy/deploy-signer.sh` | 签名服务的发布脚本：先在 8894 端口试跑，通过才替换，失败自动换回；`--rollback` 换回上一版 |
 | `.gitignore` | 不入库的本地文件 |

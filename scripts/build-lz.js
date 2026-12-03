@@ -1,4 +1,4 @@
-// 构建 lz.wulill.bond（液态玻璃版唱片柜）到 dist-lz/。只用 Node 自带模块。
+// 构建 lizhi.wulill.cyou（液态玻璃版唱片柜，原 lz.wulill.bond）到 dist-lz/。只用 Node 自带模块。
 // 内容：lz/ 下的页面和脚本、js/data.js（专辑数据）、js/lrc.js（歌词解析）、assets/covers 的 400 / 800 WebP、404.html。
 // CSS / JS 用带内容指纹的文件名（style.3f2a1b4c.css），服务器让它们缓存一年；index.html 引用这些文件名。
 // 部署时保留上一版的指纹文件（见 deploy/deploy-lz.sh），旧页面在发布过程中也拿得到和自己配套的脚本。

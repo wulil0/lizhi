@@ -1,4 +1,4 @@
-// lz.wulill.bond · 唱片柜：路由、各页面、播放条、歌词与队列面板、全屏正在播放、底层氛围色。
+// lizhi.wulill.cyou · 唱片柜：路由、各页面、播放条、歌词与队列面板、全屏正在播放、底层氛围色。
 // 启动顺序：先用静态的唱片数据（data.js）把页面画出来，再拉曲目清单；清单到了刷新当前页，没到也能浏览。
 (function () {
   const L = window.Lizhi, I = window.Icon, esc = L.esc;

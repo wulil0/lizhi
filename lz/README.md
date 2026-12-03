@@ -1,6 +1,8 @@
-# lz.wulill.bond · 唱片柜（液态玻璃版）
+# lizhi.wulill.cyou · 唱片柜（液态玻璃版）
 
-和 lizhi.wulill.bond 并存的第二个前端：一个类似 Apple Music 的在线播放器，由改版方案 A（`prototypes/a-cabinet/`）发展而来，材质改成 Apple 的 Liquid Glass。线上地址：<https://lz.wulill.bond>。
+和 lizhi.wulill.bond 并存的第二个前端：一个类似 Apple Music 的在线播放器，由改版方案 A（`prototypes/a-cabinet/`）发展而来，材质改成 Apple 的 Liquid Glass。线上地址：<https://lizhi.wulill.cyou>，原地址 lz.wulill.bond。
+
+2026 年 12 月 3 日从 lz.wulill.bond 迁到这里：旧地址整站 301 到新域名（路径、参数和 `#` 后面的路由都带上）。Cloudflare 里 `lizhi.wulill.cyou` 是指向 `111.91.21.52` 的 A 记录（开代理），要单独设：`*.wulill.cyou` 通配符走的是 `wulill-bond` 隧道，不经过这台服务器的 nginx。喜欢、最近播放、播放进度存在浏览器本地、按域名分开，不会跟着过来。
 
 ## 功能
 
@@ -48,9 +50,9 @@ node scripts/preview-server.mjs 8768 dist-lz
 deploy/deploy-lz.sh
 ```
 
-构建后传到服务器上一个新的发布目录 `/var/www/lz-releases/<发布时间>/`，再把软链接 `/var/www/lz` 原子切换过去；上一版页面引用的指纹文件会一起带进新目录，发布那一刻开着旧页面的人不会拿到对不上的脚本。保留最近 5 次发布。发布后自动探测首页、每个资源、清单和 404 的状态码与类型。改了 nginx 配置时加 `--nginx`（检查不通过会换回旧配置）；出问题用 `--rollback` 切回上一次发布。
+构建后传到服务器上一个新的发布目录 `/var/www/lz-releases/<发布时间>/`，再把软链接 `/var/www/lz` 原子切换过去；上一版页面引用的指纹文件会一起带进新目录，发布那一刻开着旧页面的人不会拿到对不上的脚本。保留最近 5 次发布。发布后自动探测首页、每个资源、清单和 404 的状态码与类型：新域名从外网打得开就测新域名，并确认旧地址 301 过去；还打不开就测旧域名。改了 nginx 配置时加 `--nginx`（检查不通过会换回旧配置）；出问题用 `--rollback` 切回上一次发布。
 
-nginx 配置见 `deploy/lz.wulill.bond.nginx.conf`：`/api/` 转给和 lizhi 站共用的签名服务（见 [deploy/signer/README.md](../deploy/signer/README.md)），`/lrc/`、`/search-index.json` 直接读 `/var/www/lizhi`（由歌词管线维护），所以 lz 不需要单独维护歌词。缓存按状态码和路径区分：指纹 CSS / JS 一年、封面一天、歌词一小时、清单 5 分钟、签名 `no-store`、404 不缓存、其他每次校验；不存在的文件返回 404，不再回首页。
+nginx 配置见 `deploy/lizhi.wulill.cyou.nginx.conf`（迁移完成后的样子，文件末尾一段把旧地址 lz.wulill.bond 整站 301 过来；`--nginx` 安装时新域名还没接通就去掉这段，改成两个域名都直接提供页面）：`/api/` 转给和 lizhi 站共用的签名服务（见 [deploy/signer/README.md](../deploy/signer/README.md)），`/lrc/`、`/search-index.json` 直接读 `/var/www/lizhi`（由歌词管线维护），所以 lz 不需要单独维护歌词。缓存按状态码和路径区分：指纹 CSS / JS 一年、封面一天、歌词一小时、清单 5 分钟、签名 `no-store`、404 不缓存、其他每次校验；不存在的文件返回 404，不再回首页。
 
 ## 已知限制
 

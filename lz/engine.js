@@ -1,8 +1,8 @@
-// lz.wulill.bond 的播放引擎：数据、播放、队列、歌词、喜欢、最近播放、搜索、封面取色、键盘与系统媒体控制。
+// lizhi.wulill.cyou 的播放引擎：数据、播放、队列、歌词、喜欢、最近播放、搜索、封面取色、键盘与系统媒体控制。
 // 从 prototypes/shared/engine.js 独立出来，路径改成站点根目录（/js/、/assets/）。
 // 依赖页面先加载 /js/data.js（ALBUMS、PLACES、TIMELINE）和 /js/lrc.js（LizhiLRC）。
 // 曲目清单、签名音频、歌词和搜索索引走同源 /api/、/lrc/、/search-index.json：线上由 nginx 接到签名服务和
-// lizhi 站点目录（见 deploy/lz.wulill.bond.nginx.conf），本地用 scripts/preview-server.mjs 转发到线上。
+// lizhi 站点目录（见 deploy/lizhi.wulill.cyou.nginx.conf），本地用 scripts/preview-server.mjs 转发到线上。
 // 界面只通过 Lizhi 对象和它发出的事件工作：track（换歌）、state（播放/暂停）、loading（签名中）、failed、time、
 // lyrics（null 加载中 / false 加载失败 / [] 没有歌词 / 数组）、line、queue、likes、index（歌词索引状态）。
 //

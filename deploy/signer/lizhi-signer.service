@@ -1,4 +1,4 @@
-# systemd 单元：lizhi-signer（lizhi.wulill.bond 和 lz.wulill.bond 共用的签名服务）
+# systemd 单元：lizhi-signer（lizhi.wulill.bond 和 lizhi.wulill.cyou 共用的签名服务）
 # 服务器路径：/etc/systemd/system/lizhi-signer.service；脚本在 /usr/local/bin/lizhi-signer.py。
 # 用 deploy/deploy-signer.sh 发布（先在 8894 端口试跑，通过才替换，失败自动换回）。
 #
@@ -6,7 +6,7 @@
 # 只读地交给服务，服务读 $CREDENTIALS_DIRECTORY/rclone.conf，不复制、不改原文件。
 # 其余是沙箱：文件系统只读、看不到 /home 和 /root、没有特权和设备、只能用 IPv4/IPv6/Unix 套接字。
 [Unit]
-Description=Sign OBS object URLs for lizhi.wulill.bond and lz.wulill.bond players
+Description=Sign OBS object URLs for lizhi.wulill.bond and lizhi.wulill.cyou players
 After=network-online.target
 Wants=network-online.target
 

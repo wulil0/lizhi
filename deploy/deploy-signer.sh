@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 发布签名服务 lizhi-signer（lizhi.wulill.bond 和 lz.wulill.bond 共用）。用法：在项目根目录执行
+# 发布签名服务 lizhi-signer（lizhi.wulill.bond 和 lizhi.wulill.cyou 共用）。用法：在项目根目录执行
 #   deploy/deploy-signer.sh             试跑 → 备份 → 替换 → 自检，自检失败自动换回旧版
 #   deploy/deploy-signer.sh --rollback  换回最近一次备份
 #
@@ -68,6 +68,6 @@ ssh_ 'set -e; ts=$(date +%Y%m%d-%H%M%S)
   rm -f /tmp/lizhi-signer.new.py /tmp/lizhi-signer.new.service /tmp/lizhi-signer-probe.sh'
 
 echo "公网核对："
-for site in lizhi.wulill.bond lz.wulill.bond; do
+for site in lizhi.wulill.bond lizhi.wulill.cyou; do
   echo "  $site → $(curl -s -o /dev/null -w '%{http_code}' "https://$site/api/manifest") 清单，$(curl -s "https://$site/api/health")"
 done
