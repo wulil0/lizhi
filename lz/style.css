@@ -264,7 +264,7 @@ body:not(.playing) .eq i { animation-play-state: paused; transform: scaleY(.35);
 .line-hit q { display: block; font: 600 18px/1.4 var(--display); quotes: none; }
 .hit-main > span { display: block; font-size: 13px; color: var(--ink-2); margin-top: 8px; }
 .vers { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 0 18px 14px; margin-top: -6px; font-size: 13px; color: var(--ink-2); }
-.vers .link { font-size: 13px; }
+.vers .link { font-size: 13px; text-decoration: none; }
 .lede.note { font-size: 14px; margin: 18px 0 0; }
 .find-page { max-width: 520px; margin-top: 20px; height: 48px; font-size: 17px; border-radius: 14px; }
 #sr { min-height: 40vh; }
