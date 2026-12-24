@@ -47,7 +47,7 @@ class Allowed(unittest.TestCase):
         self.assertEqual(S.allowed("manifest.json"), S.MANIFEST_KEY)
         self.assertEqual(S.allowed("李志/a/b.mp3"), "李志/a/b.mp3")
         self.assertEqual(S.allowed("lizhi-mp3/a.mp3"), "lizhi-mp3/a.mp3")
-        for bad in ["", "other/a.mp3", "李志/../secret", "lizhi-mp3//a.mp3", "lizhi-site/manifest.json", "李志/a\x00b", "李志/" + "x" * 600]:
+        for bad in ["", "other/a.mp3", "李志/../secret", "lizhi-mp3//a.mp3", "lizhi-site/manifest.json", "李志/a\x00b", "李志/a\nb", "李志/a\x7fb", "李志/" + "x" * 600]:
             self.assertIsNone(S.allowed(bad), bad)
 
 
@@ -73,6 +73,9 @@ class ManifestCache(unittest.TestCase):
         m._fetch = fetch
         return m
 
+    def settle(self, m):   # 等后台刷新结束
+        self.assertTrue(m.lock.acquire(timeout=2)); m.lock.release()
+
     def test_coalesce_concurrent_refresh(self):
         calls = []
         def fetch():
@@ -91,8 +94,11 @@ class ManifestCache(unittest.TestCase):
         self.assertEqual(m.get(), (b'{"albums": {}}', False))
         state["fail"] = True
         m.fetched -= S.MANIFEST_TTL + 1
+        self.assertEqual(m.get(), (b'{"albums": {}}', False))
+        self.settle(m)
         self.assertEqual(m.get(), (b'{"albums": {}}', True))
         m.fetched -= S.MANIFEST_STALE
+        m.failed_at -= S.MANIFEST_RETRY
         with self.assertRaises(OSError):
             m.get()
 
@@ -102,7 +108,39 @@ class ManifestCache(unittest.TestCase):
         def fetch():
             import json as j; j.loads(b"<html>"); return b"<html>"
         m._fetch = fetch
+        self.assertEqual(m.get(), (b'{"ok": 1}', False))
+        self.settle(m)
         self.assertEqual(m.get(), (b'{"ok": 1}', True))
+
+    def test_stale_refresh_is_async_and_single(self):
+        calls = []
+        def fetch():
+            calls.append(1); time.sleep(0.05); return b'{"new": 1}'
+        m = self.make(fetch)
+        m.data, m.fetched = b'{"old": 1}', time.time() - S.MANIFEST_TTL - 1
+        self.assertEqual(m.get(), (b'{"old": 1}', False))
+        self.assertEqual(m.get(), (b'{"old": 1}', False))
+        self.settle(m)
+        self.assertEqual(calls, [1])
+        self.assertEqual(m.get(), (b'{"new": 1}', False))
+
+    def test_refresh_failure_cools_down_then_recovers(self):
+        state = {"fail": True}; calls = []
+        def fetch():
+            calls.append(1)
+            if state["fail"]: raise OSError("obs down")
+            return b'{"ok": 2}'
+        m = self.make(fetch)
+        m.data, m.fetched = b'{"ok": 1}', time.time() - S.MANIFEST_TTL - 1
+        self.assertEqual(m.get(), (b'{"ok": 1}', False))
+        self.settle(m)
+        self.assertEqual([m.get() for _ in range(5)], [(b'{"ok": 1}', True)] * 5)
+        self.assertEqual(len(calls), 1, "冷却期内不再回源")
+        state["fail"] = False; m.failed_at -= S.MANIFEST_RETRY
+        self.assertEqual(m.get(), (b'{"ok": 1}', True))
+        self.settle(m)
+        self.assertEqual(m.get(), (b'{"ok": 2}', False))
+        self.assertEqual(len(calls), 2)
 
 
 class Http(unittest.TestCase):

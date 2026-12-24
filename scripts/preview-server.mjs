@@ -1,4 +1,4 @@
-// 本地预览服务：静态文件从仓库（或指定目录）读，/api/、/lrc/、/search-index.json 转发到线上站点，
+// 本地预览服务（只有本机能访问）：静态文件从仓库（或指定目录）读，/api/、/lrc/、/search-index.json 转发到线上站点，
 // 这样原型和 lz 前端能用真实曲目清单、签名音频和歌词，而仓库里不存任何歌词或音频。
 // 用法：
 //   node scripts/preview-server.mjs                 → 仓库根目录，http://localhost:8767/prototypes/
@@ -41,4 +41,4 @@ createServer(async (req, res) => {
     res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
     res.end("没有这个文件");
   }
-}).listen(port, () => console.log(`预览：http://localhost:${port}/${root === repo ? "prototypes/" : ""}`));
+}).listen(port, "127.0.0.1", () => console.log(`预览：http://localhost:${port}/${root === repo ? "prototypes/" : ""}`));

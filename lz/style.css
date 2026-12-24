@@ -29,6 +29,8 @@
   --player-h: 76px;
   --r: 26px;
   --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);   /* 刘海屏横过来时左右也要让开 */
+  --safe-r: env(safe-area-inset-right, 0px);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -104,7 +106,7 @@ img { display: block; }
 /* 动效统一用这几档：--t1 悬停、按下、颜色；--t2 小弹层、淡入淡出、滑块；--t3 面板、全屏这类整片进出；--morph 侧栏变形和神奇移动。
    位移一律用 --spring（快出慢停），纯透明度用 ease */
 :root { --spring: cubic-bezier(.32, .72, 0, 1); --t1: .15s; --t2: .3s; --t3: .45s; --morph: .56s; --top-h: 60px; }
-.side { position: fixed; z-index: 5; top: var(--gap); left: var(--gap); width: var(--side-w); height: calc(100vh - var(--gap) * 2); border-radius: var(--r); overflow: hidden;
+.side { position: fixed; z-index: 5; top: var(--gap); left: calc(var(--gap) + var(--safe-l)); width: var(--side-w); height: calc(100vh - var(--gap) * 2); border-radius: var(--r); overflow: hidden;
   transition: width var(--morph) var(--spring), height var(--morph) var(--spring), border-radius var(--morph) var(--spring); }
 .side-in { height: 100%; padding: 16px 12px 18px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; scrollbar-width: none; transition: opacity .18s ease, transform .3s var(--spring), filter .18s ease; }
 .side.morph .side-in { opacity: 0; transform: scale(.97); filter: blur(4px); }
@@ -114,7 +116,7 @@ img { display: block; }
 .mark small { display: block; font: 400 12px/1.4 var(--text); color: var(--ink-2); margin-top: 3px; }
 .seal { width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: #fff; display: grid; place-items: center; font: 900 20px/1 "Songti SC", "STSong", serif; box-shadow: inset 0 1px 0 rgb(255 255 255 / .35); }
 .find { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 12px; background: var(--fill); color: var(--ink-2); transition: background var(--t1), box-shadow var(--t1); }
-.find:focus-within { background: var(--glass-strong); box-shadow: 0 0 0 3px rgb(229 50 45 / .35); }
+.find:focus-within { background: var(--glass-strong); box-shadow: 0 0 0 2px var(--accent); }
 .find input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: var(--ink); outline: none; }
 .find input::-webkit-search-cancel-button { display: none; }
 .find kbd { font: 12px/18px var(--text); padding: 0 6px; border-radius: 6px; background: var(--fill); color: var(--ink-2); }
@@ -130,7 +132,7 @@ img { display: block; }
 .side-note a { text-decoration: underline; text-underline-offset: 2px; }
 
 /* 收起：变成顶部一条玻璃工具栏——开合按钮、站名、横排导航、搜索 */
-body.collapsed .side { width: calc(100vw - var(--gap) * 2); height: var(--top-h); border-radius: calc(var(--top-h) / 2); }
+body.collapsed .side { width: calc(100vw - var(--gap) * 2 - var(--safe-l) - var(--safe-r)); height: var(--top-h); border-radius: calc(var(--top-h) / 2); }
 body.collapsed .side-in { flex-direction: row; align-items: center; gap: 12px; padding: 0 10px 0 8px; overflow: visible; }
 body.collapsed .side-head { flex: none; flex-direction: row-reverse; }
 body.collapsed .mark small, body.collapsed .side .group, body.collapsed .side-note { display: none; }
@@ -150,13 +152,13 @@ body.collapsed .find { order: 2; flex: none; width: 260px; border-radius: 999px;
 /* 其他部分跟着侧栏让位，用同一条曲线 */
 .player, .panel { transition: padding var(--morph) var(--spring), left var(--morph) var(--spring), top var(--morph) var(--spring); }
 /* 内容区的边距不过渡（否则每一帧都重排、卡片会抖），由 app.js 的 magicMove 让内容滑到新位置 */
-body.collapsed #view { padding-left: var(--view-pad); padding-top: calc(var(--top-h) + var(--gap) + var(--view-pad)); }
-body.collapsed .player { left: var(--gap); }
+body.collapsed #view { padding-left: calc(var(--view-pad) + var(--safe-l)); padding-top: calc(var(--top-h) + var(--gap) + var(--view-pad)); }
+body.collapsed .player { left: calc(var(--gap) + var(--safe-l)); }
 body.collapsed .panel { top: calc(var(--top-h) + var(--gap) * 2); }
 
 /* ---------- 内容区（整页滚动，从玻璃下面穿过） ---------- */
 /* 内容四边留白一样宽（--view-pad；别叫 --edge，那是玻璃顶边高光的颜色）：上下左右分别从窗口边、顶栏、播放条、侧栏量起 */
-#view { --view-pad: 40px; padding: var(--view-pad) var(--view-pad) calc(var(--player-h) + var(--gap) + var(--view-pad) + var(--safe-b)) calc(var(--side-w) + var(--gap) + var(--view-pad)); outline: none; min-height: 100vh; }
+#view { --view-pad: 40px; padding: var(--view-pad) calc(var(--view-pad) + var(--safe-r)) calc(var(--player-h) + var(--gap) + var(--view-pad) + var(--safe-b)) calc(var(--side-w) + var(--gap) + var(--view-pad) + var(--safe-l)); outline: none; min-height: 100vh; }
 #view > :first-child, #view > .sr:first-child + * { margin-top: 0; }   /* 首页第一个是只给读屏的标题，跳过它 */
 /* 歌词 / 队列面板悬浮在内容上面，内容区不让位、不重排 */
 h1 { font: 700 clamp(30px, 3vw, 40px)/1.15 var(--display); letter-spacing: -.02em; }
@@ -186,6 +188,13 @@ h2 a { font-size: 14px; font-weight: 500; color: var(--accent); }
 .frame .pp { position: absolute; right: 10px; top: calc(100cqw - 50px); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-size: 17px; color: var(--ink); opacity: 0; transform: scale(.85); transition: opacity var(--t2), transform var(--t2) var(--spring); }
 .frame:hover .pp, .frame .pp:focus-visible, .frame.now .pp { opacity: 1; transform: none; }
 .frame.now .art { box-shadow: 0 0 0 3px var(--accent), 0 10px 24px var(--shade); }
+
+/* 触屏（包括平板）没有悬停：播放、喜欢、更多和进度条的圆点一直显示 */
+@media (hover: none) {
+  .frame .pp { opacity: 1; transform: none; }
+  .row .ib.ib { opacity: 1; }
+  .seek.seek::-webkit-slider-thumb { opacity: 1; }
+}
 
 /* 正在放的跳动小柱 */
 .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; }
@@ -268,7 +277,7 @@ body:not(.playing) .eq i { animation-play-state: paused; transform: scaleY(.35);
 .lib-item span span { display: block; font-size: 13px; color: var(--ink-2); }
 
 /* 地方、年表 */
-.places { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 26px; }
+.places { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; margin-top: 26px; }
 .place { border-radius: var(--r); padding: 22px; }
 .place h3 { font: 700 28px/1.1 var(--display); letter-spacing: -.02em; }
 .place p { color: var(--ink-2); margin: 8px 0 12px; }
@@ -288,7 +297,7 @@ body:not(.playing) .eq i { animation-play-state: paused; transform: scaleY(.35);
 @keyframes ph { 50% { opacity: .5; } }
 
 /* ---------- 播放条：浮在底部的玻璃胶囊 ---------- */
-.player { position: fixed; z-index: 6; left: calc(var(--side-w) + var(--gap) * 2); right: var(--gap); bottom: calc(var(--gap) + var(--safe-b)); height: var(--player-h); border-radius: calc(var(--player-h) / 2); display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 520px) minmax(0, 1fr); grid-template-rows: 1fr auto; align-items: center; column-gap: 16px; padding: 8px 18px 8px 8px; }
+.player { position: fixed; z-index: 6; left: calc(var(--side-w) + var(--gap) * 2 + var(--safe-l)); right: calc(var(--gap) + var(--safe-r)); bottom: calc(var(--gap) + var(--safe-b)); height: var(--player-h); border-radius: calc(var(--player-h) / 2); display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 520px) minmax(0, 1fr); grid-template-rows: 1fr auto; align-items: center; column-gap: 16px; padding: 8px 18px 8px 8px; }
 .np { grid-row: 1 / 3; display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left; border-radius: 999px; padding-right: 12px; }
 .np-cover { flex: none; width: 60px; height: 60px; border-radius: 50%; overflow: hidden; background: var(--fill); box-shadow: 0 4px 12px var(--shade); }
 .np-cover img { width: 100%; height: 100%; object-fit: cover; }
@@ -328,7 +337,7 @@ body.playing .np-cover img { animation-play-state: running; }
 body.buffering .prog .t0::after { content: "…"; }
 
 /* ---------- 右侧歌词 / 队列面板 ---------- */
-.panel { position: fixed; z-index: 5; top: var(--gap); right: var(--gap); bottom: calc(var(--player-h) + var(--gap) * 2 + var(--safe-b)); width: var(--panel-w); border-radius: var(--r); display: grid; grid-template-rows: auto 1fr; overflow: hidden; animation: slide var(--t3) var(--spring); }
+.panel { position: fixed; z-index: 5; top: var(--gap); right: calc(var(--gap) + var(--safe-r)); bottom: calc(var(--player-h) + var(--gap) * 2 + var(--safe-b)); width: var(--panel-w); border-radius: var(--r); display: grid; grid-template-rows: auto 1fr; overflow: hidden; animation: slide var(--t3) var(--spring); }
 .panel-head { display: flex; align-items: center; gap: 6px; margin: 14px 14px 6px; }
 .seg { position: relative; flex: 1; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: var(--fill); }
 /* 抽屉背后的遮罩：只在 1180px 以下出现，点它关闭；播放条在它上面，照样能用 */
@@ -502,6 +511,7 @@ html.preload, html.preload *, html.preload *::before, html.preload *::after { tr
 html.booting body > :not(.ambient, .toast) { opacity: 0; animation: reveal 2.4s 2s ease both; }   /* 脚本出错时 2 秒后照样淡入 */
 /* 准备好以后整页慢慢淡入（app.js 的 reveal1st 加上、播完去掉）。用动画不用过渡：启动阶段的过渡都被 .preload 关掉了 */
 html.revealing body > :not(.ambient, .toast) { animation: reveal 2.4s cubic-bezier(.4, 0, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { html.booting body > :not(.ambient, .toast) { opacity: 1; } }   /* 上面靠动画兜底，关了动画就直接显示 */
 @keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
 /* 首屏之后才加载完的封面：慢慢浮现，不一下子冒出来 */
 #view img { transition: opacity 1.5s ease; }
@@ -518,7 +528,7 @@ html.revealing body > :not(.ambient, .toast) { animation: reveal 2.4s cubic-bezi
 @media (max-width: 760px) {
   :root { --player-h: 60px; --tab-h: 58px; --gap: 10px; --dock: var(--tab-h); }
   .side { display: none; }
-  #view, body.panel-open #view { padding: 22px 16px calc(var(--dock) + var(--gap) + 36px + var(--safe-b)); }
+  #view, body.collapsed #view { padding: 22px 16px calc(var(--dock) + var(--gap) + 36px + var(--safe-b)); }
   .player { left: var(--gap); right: var(--gap); bottom: calc(var(--tab-h) + var(--gap) * 2 + var(--safe-b)); grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr; padding: 5px 6px 5px 5px; }
   .np-cover { width: 50px; height: 50px; }
   .ctl { gap: 0; }
@@ -529,6 +539,7 @@ html.revealing body > :not(.ambient, .toast) { animation: reveal 2.4s cubic-bezi
   .tabbar a .ico { font-size: 21px; }
   .tabbar a.on { color: var(--accent); background: var(--fill); }
   .panel { inset: calc(var(--gap) + env(safe-area-inset-top, 0px)) var(--gap) calc(var(--tab-h) + var(--player-h) + var(--gap) * 3 + var(--safe-b)); width: auto; max-width: none; z-index: 7; background: var(--glass-strong); }
+  body.collapsed .panel { top: calc(var(--gap) + env(safe-area-inset-top, 0px)); }   /* 手机上没有顶栏，不用让位 */
   .toast { bottom: calc(var(--tab-h) + var(--player-h) + var(--gap) * 3 + 12px + var(--safe-b)); }
   body:not(.dock-open) .toast { bottom: calc(var(--dock) + var(--gap) + 12px + var(--safe-b)); }
   /* 右下角的收纳按钮；展开时播放条和标签栏从它这里长出来，收起时缩回去 */
@@ -544,7 +555,7 @@ html.revealing body > :not(.ambient, .toast) { animation: reveal 2.4s cubic-bezi
   body.playing .dock img { animation: spin 18s linear infinite; }
   /* 展开：标签栏从右下角按钮那个圆向左长开（clip-path），播放条随后从标签栏后面升起；收起倒过来：播放条先沉下去，标签栏缩回圆里，按钮再浮出来。
      展开状态的裁切框比元素大一圈，阴影不会被裁掉 */
-  body.dock-open .dock { opacity: 0; pointer-events: none; transition: opacity .12s ease; }
+  body.dock-open .dock { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s ease, visibility 0s .12s; }
   .tabbar { clip-path: inset(-40px round 69px); transition: clip-path .52s var(--spring), visibility 0s; }
   .tabbar a { transition: background var(--t1), color var(--t1), transform var(--t1) var(--spring), opacity .28s ease .1s, translate .52s var(--spring) .04s; }
   .player { transition: translate .5s var(--spring) .08s, opacity .24s ease .08s, visibility 0s; }
@@ -635,6 +646,6 @@ html.revealing body > :not(.ambient, .toast) { animation: reveal 2.4s cubic-bezi
   .full:is([data-mode="lyrics"], [data-mode="queue"]) .full-thumb { display: block; width: 52px; height: 52px; }
   .full-lyr { height: calc(100vh - 30px); flex: none; padding: 22vh 0 75vh; margin: 0; }
   .full-lyr::before, .full-lyr::after { display: none; }   /* 这里是固定高度，用 padding 留白 */
-  .full[data-mode="queue"] .full-que { height: calc(100vh - 30px); padding: 10vh 0 20vh; }
+  .full[data-mode="queue"] .full-que { height: calc(100vh - 30px); padding: 10vh 0 20vh; margin: 0; }
   .full-lyr li { font-size: 22px; }
 }

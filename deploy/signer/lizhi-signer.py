@@ -13,7 +13,7 @@
 和旧版的区别：
 - 签名在进程内用 AWS SigV4 直接算（OBS 兼容 S3），不再每次启动 rclone 进程：没有外部进程、几乎不占时间和内存；
 - 签名结果按 key 缓存 1 小时（地址 2 小时有效，所以拿到的地址至少还能用 1 小时），缓存有上限，过期的会淘汰；
-- 清单缓存 60 秒，同时到达的请求只拉一次；拉取失败时继续用 24 小时内的旧清单；
+- 清单缓存 60 秒；过期后先返回 24 小时内的旧清单，再由后台刷新，失败后冷却重试；
 - 同时处理的请求有上限，超出直接回 503，不会拖垮进程；
 - 每个请求记一行日志到 journal（不记签名地址）；返回给访客的错误不带内部细节。
 
@@ -26,6 +26,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -46,6 +47,7 @@ CACHE_TTL = 3600                # 同一个 key 复用同一条地址的时间�
 CACHE_MAX = 4096
 MANIFEST_TTL = 60
 MANIFEST_STALE = 24 * 3600      # 拉不到新清单时，旧清单最多再用这么久
+MANIFEST_RETRY = 15             # 刷新失败后隔这么久再试，期间直接用旧清单
 DEEP_TTL = 30
 MAX_INFLIGHT = 32
 
@@ -130,9 +132,10 @@ class SignCache:
 class Manifest:
     def __init__(self, signer):
         self.signer = signer
-        self.lock = threading.Lock()      # 只有一个线程去拉
+        self.lock = threading.Lock()      # 拿着它的线程才能去 OBS 拉，同时只有一个
         self.data = None
         self.fetched = 0.0
+        self.failed_at = 0.0              # 上次刷新失败的时刻，成功后清零
         self.deep_ok, self.deep_at = None, 0.0
 
     def _fetch(self):
@@ -142,24 +145,47 @@ class Manifest:
         json.loads(body)                  # 坏的 JSON 不替换旧清单
         return body
 
+    # 拉一次并更新缓存；调用时要拿着 self.lock
+    def _refresh(self):
+        t0 = time.time()
+        try:
+            data = self._fetch()
+        except Exception as e:  # noqa: BLE001
+            self.failed_at = time.time()
+            log(f"manifest refresh failed after {(time.time() - t0) * 1000:.0f}ms: {e!r}")
+            raise
+        self.data, self.fetched, self.failed_at = data, time.time(), 0.0
+        log(f"manifest refreshed {len(data)} bytes in {(time.time() - t0) * 1000:.0f}ms")
+
+    def _refresh_in_background(self):
+        try:
+            self._refresh()
+        except Exception:  # noqa: BLE001 —— 已经记了日志，继续用旧清单
+            pass
+        finally:
+            self.lock.release()
+
+    def _cooling(self):
+        return time.time() - self.failed_at < MANIFEST_RETRY
+
+    # 返回 (清单, 是不是因为拉不到新的才用旧的)
     def get(self):
-        now = time.time()
-        if self.data is not None and now - self.fetched < MANIFEST_TTL:
+        age, data, failed = time.time() - self.fetched, self.data, self.failed_at > 0
+        if data is not None and age < MANIFEST_STALE:
+            # 过期了也马上返回旧的，不让访客等 OBS；没人在拉、也不在冷却期时，起一个线程去拉
+            if age >= MANIFEST_TTL and not self._cooling() and self.lock.acquire(blocking=False):
+                try:
+                    threading.Thread(target=self._refresh_in_background, daemon=True).start()
+                except RuntimeError as e:   # 线程数到上限
+                    self.lock.release()
+                    log(f"manifest refresh not started: {e!r}")
+            return data, failed
+        with self.lock:                   # 没有能用的清单：只能等，同时到的请求只拉一次
+            if self.data is None or time.time() - self.fetched >= MANIFEST_TTL:
+                if self._cooling():
+                    raise RuntimeError("manifest refresh cooling down")
+                self._refresh()
             return self.data, False
-        with self.lock:
-            now = time.time()
-            if self.data is not None and now - self.fetched < MANIFEST_TTL:
-                return self.data, False
-            t0 = time.time()
-            try:
-                self.data, self.fetched = self._fetch(), time.time()
-                log(f"manifest refreshed {len(self.data)} bytes in {(time.time() - t0) * 1000:.0f}ms")
-                return self.data, False
-            except Exception as e:  # noqa: BLE001 —— 任何失败都退回旧清单
-                log(f"manifest refresh failed after {(time.time() - t0) * 1000:.0f}ms: {e!r}")
-                if self.data is not None and now - self.fetched < MANIFEST_STALE:
-                    return self.data, True
-                raise
 
     def age(self):
         return None if self.data is None else int(time.time() - self.fetched)
@@ -181,13 +207,16 @@ class Manifest:
         return ok
 
 
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")   # 控制字符：对象名里不会有，写进日志还能伪造出新的一行
+
+
 def allowed(key):
     if key == "manifest.json":
         return MANIFEST_KEY
     if not key.startswith(PREFIXES):
         return None
     parts = key.split("/")
-    if ".." in parts or "" in parts[:-1] or "\x00" in key or len(key) > 512:
+    if ".." in parts or "" in parts[:-1] or CONTROL.search(key) or len(key) > 512:
         return None
     return key
 
@@ -216,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path == "/api/sign":
                 key = (urllib.parse.parse_qs(u.query).get("key") or [""])[0]
                 full = allowed(key)
-                note = f"key={key[:160]}"
+                note = f"key={CONTROL.sub('?', key[:160])}"
                 if not full:
                     code, body, ctype = 403, b"forbidden", "text/plain; charset=utf-8"
                 else:

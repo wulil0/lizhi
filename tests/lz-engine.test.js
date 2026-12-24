@@ -67,10 +67,14 @@ function setup({ saved, manifest = MANIFEST } = {}) {
   const ls = new Map();
   if (saved) for (const [k, v] of Object.entries(saved)) ls.set("lz." + k, JSON.stringify(v));
   const res = (body, status = 200) => ({ ok: status < 300, status, text: async () => body, json: async () => JSON.parse(body) });
-  const fetch = async (url) => {
+  const count = {};   // 每个请求发了几次；once 里的请求只失败一次
+  const once = new Set();
+  const fetch = async (url, { signal } = {}) => {
     const u = new URL(url, "https://lz.test/");
     const id = u.pathname === "/api/sign" ? "sign:" + u.searchParams.get("key") : u.pathname;
-    if (gates.has(id)) await gates.get(id).p;
+    count[id] = (count[id] || 0) + 1;
+    if (gates.has(id)) await Promise.race([gates.get(id).p, new Promise((_, no) => signal?.addEventListener("abort", () => no(signal.reason)))]);
+    if (once.delete(id)) return res("bad gateway", 502);
     if (u.pathname === "/api/manifest") return res(JSON.stringify(manifest));
     if (u.pathname === "/api/sign") { const k = u.searchParams.get("key"); return fail.has(k) ? res("bad gateway", 502) : res("https://obs.test/" + k); }
     if (u.pathname === "/search-index.json") return res(JSON.stringify(INDEX));
@@ -78,11 +82,13 @@ function setup({ saved, manifest = MANIFEST } = {}) {
     return res("", 404);
   };
   const doc = new EventTarget(); doc.hidden = false;
+  const win = new EventTarget();
   const ctx = {
     console, setTimeout, clearTimeout, queueMicrotask, URL, AbortController, EventTarget, Event, CustomEvent, Promise, JSON, Map, Set, Math, Date, Object, Array, String, Number,
     fetch, Audio: FakeAudio, document: doc, navigator: {}, location: { href: "https://lz.test/" },
     localStorage: { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)) },
-    addEventListener() {}, requestIdleCallback: (fn) => setTimeout(fn, 0),
+    AbortSignal: { timeout: (ms) => AbortSignal.timeout(ms / 100) },   // 超时缩短到百分之一，测试不用真等 8 秒
+    addEventListener: (type, fn) => win.addEventListener(type, fn), requestIdleCallback: (fn) => setTimeout(fn, 0),
     ALBUMS, PLACES: [], TIMELINE: [], LizhiLRC,
   };
   ctx.window = ctx;
@@ -92,7 +98,7 @@ function setup({ saved, manifest = MANIFEST } = {}) {
   const events = [];
   for (const type of ["error", "failed", "track", "state"]) L.on(type, (d) => events.push([type, d]));
   return {
-    L, events, fail, ls,
+    L, events, fail, ls, count, once, win,
     gate(id) { let release; const p = new Promise((r) => (release = r)); gates.set(id, { p }); return () => { gates.delete(id); release(); }; },
     state: () => JSON.parse(ls.get("lz.state") || "null"),
   };
@@ -262,4 +268,122 @@ test("曲目清单格式不对时报错，静态唱片数据仍可浏览（BE-06
   await assert.rejects(e.L.load(), /格式不对/);
   assert.equal(e.L.ready, false);
   assert.equal(e.L.allTracks().length, 0);
+});
+
+test("签名请求一直没回应：超时后重试、最后提示失败，不会永远转圈", async () => {
+  const e = setup(); await e.L.load();
+  e.gate("sign:A1/2.mp3");
+  e.L.playTrack("A1/2"); await tick(400);
+  assert.equal(e.L.loading, false);
+  assert.equal(e.L.failed, true);
+});
+
+test("加载中再点播放键：取消这次播放；再点一次从头取音源", async () => {
+  const e = setup(); await e.L.load();
+  const release = e.gate("sign:A1/2.mp3");
+  e.L.playTrack("A1/2"); await tick();
+  assert.equal(e.L.loading, true);
+  e.L.toggle();
+  assert.equal(e.L.loading, false);
+  release(); await tick(30);
+  assert.equal(e.L.playing, false, "签名晚到也不开始播放");
+  assert.equal(e.L.failed, false);
+  e.L.toggle(); await tick(30);
+  assert.equal(e.L.playing, true);
+});
+
+test("歌词索引一直没回应：超时后算失败，可以重试", async () => {
+  const e = setup();
+  const release = e.gate("/search-index.json");
+  await e.L.load(); await tick(250);
+  assert.equal(e.L.indexState, "failed");
+  release(); await e.L.loadIndex();
+  assert.equal(e.L.indexState, "ready");
+});
+
+test("上一首重试过，下一首照样有一次重签机会", async () => {
+  const e = setup(); await e.L.load();
+  e.once.add("sign:A1/1.mp3");
+  await e.L.playTrack("A1/1"); await tick(30);
+  assert.equal(e.L.playing, true);
+  // 点另一首（不是队列里的下一首），不经过提前签名
+  e.once.add("sign:A1/3.mp3");
+  await e.L.playTrack("A1/3"); await tick(30);
+  assert.equal(e.L.failed, false);
+  assert.equal(e.L.playing, true);
+});
+
+test("两个标签页各点喜欢：都保留，另一页跟着更新", async () => {
+  const a = setup(); await a.L.load();
+  const b = setup(); await b.L.load();
+  a.L.toggleLike("A1/1");
+  b.ls.set("lz.likes", a.ls.get("lz.likes"));
+  b.L.toggleLike("A1/2");
+  assert.deepEqual(JSON.parse(b.ls.get("lz.likes")), ["A1/1", "A1/2"]);
+  a.ls.set("lz.likes", b.ls.get("lz.likes"));
+  a.win.dispatchEvent(Object.assign(new Event("storage"), { key: "lz.likes" }));
+  assert.deepEqual(plain(a.L.likedKeys()), ["A1/1", "A1/2"]);
+});
+
+test("从这一句开始：等歌词时按了下一首，就不再跳回去", async () => {
+  const e = setup(); await e.L.load();
+  await e.L.playTrack("A1/2"); await tick(20);
+  const release = e.gate("/lrc/a2-1.lrc");
+  const p = e.L.playFromLine("A2/1", "他抓起我桌上的那个苹果");
+  await tick(); await e.L.next();
+  release(); await p; await tick(20);
+  assert.equal(e.L.current().key, "A1/3");
+});
+
+test("队列里有重复的歌：刷新后还在原来那一条", async () => {
+  const queue = ["A1/1", "A1/2", "A1/1", "A1/3"];
+  const e = setup({ saved: { state: { queue, base: queue, pos: 2, at: 5 } } }); await e.L.load();
+  assert.deepEqual(plain(e.L.upNext().map((t) => t.key)), ["A1/3"]);
+  assert.equal(e.L.time, 5);
+});
+
+test("当前歌从新清单下架：仍停在这首，队列里别的下架歌去掉", async () => {
+  const net = JSON.parse(JSON.stringify(MANIFEST));
+  net.albums.A1.tracks = net.albums.A1.tracks.filter((t) => t.n !== 2 && t.n !== 3);
+  const queue = ["A1/2", "A1/3", "A1/4"];
+  const e = setup({ manifest: net, saved: { manifest: MANIFEST, state: { queue, base: queue, pos: 0, at: 9 } } });
+  e.L.loadCached(); await e.L.load();
+  assert.equal(e.L.current().key, "A1/2");
+  await e.L.next(); await tick(20);
+  assert.equal(e.L.current().key, "A1/4");
+  assert.equal(e.L.playing, true);
+});
+
+test("一组歌里有已下架的：起始下标按剩下的歌换算，总能播放", async () => {
+  const e = setup(); await e.L.load();
+  await e.L.playKeys(["没有/1", "A1/2", "A1/3"], 2); await tick(20);
+  assert.equal(e.L.current().key, "A1/3");
+  await e.L.playKeys(["A1/2", "没有/1"], 1); await tick(20);
+  assert.equal(e.L.current().key, "A1/2");
+});
+
+test("本地数据损坏：按默认值启动", async () => {
+  const e = setup({ saved: { likes: { a: 1 }, recent: {}, volume: "x", repeat: "zz" } }); await e.L.load();
+  assert.deepEqual(plain(e.L.likedKeys()), []);
+  assert.deepEqual(plain(e.L.recent()), []);
+  assert.equal(e.L.volume, 0.8);
+  assert.equal(e.L.repeat, "off");
+});
+
+test("播放时提前签好下一首：切过去不再等签名；提前签失败不影响正常播放", async () => {
+  const e = setup(); await e.L.load();
+  await e.L.playTrack("A1/1"); await tick(20);
+  assert.equal(e.count["sign:A1/2.mp3"], 1, "第一首响了就去签第二首");
+  e.gate("sign:A1/2.mp3");
+  await e.L.next(); await tick(20);
+  assert.match(lastAudio.src, /A1\/2\.mp3$/);
+  assert.equal(e.L.playing, true);
+  assert.equal(e.count["sign:A1/2.mp3"], 1);
+
+  const f = setup(); await f.L.load();
+  f.once.add("sign:A1/2.mp3");
+  await f.L.playTrack("A1/1"); await tick(20);
+  await f.L.next(); await tick(20);
+  assert.equal(f.L.playing, true);
+  assert.equal(f.count["sign:A1/2.mp3"], 2);
 });
